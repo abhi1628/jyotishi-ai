@@ -282,7 +282,7 @@ export function lifeAreas(k, a, now = new Date()) {
     areas.push({
       id: 'career', houses: [10], karakas: ['Sun', 'Saturn'], icon: '💼', title: L('Career & profession', 'करियर और व्यवसाय'), score, verdict: verdict(score),
       summary: L(`The 10th house is ${SIGNS[tenth]} ruled by ${l10}, which sits in the ${ord(P[l10].house)} house. Planets shaping your work: ${list(infl)}. Suitable fields: ${infl.map(career).slice(0, 3).join('; ')}. Your Amatyakaraka (Jaimini career significator) is ${amk}, pointing to ${career(amk)}. In the D10 career chart the Lagna is ${SIGNS[d10L]} and its 10th lord is ${d10lord}.`,
-        `दसवाँ ${house(sn(tenth))} है, जिसके स्वामी ${pn(l10)} ${house(P[l10].house)} में हैं। आपके काम को आकार देने वाले ग्रह: ${plist(infl)}। उपयुक्त क्षेत्र: ${infl.map(career).slice(0, 3).join('; ')}। आपके अमात्यकारक (जैमिनी करियर कारक) ${pn(amk)} हैं, जो ${career(amk)} की ओर संकेत करते हैं। D10 करियर कुंडली में लग्न ${sn(d10L)} है और उसके दशमेश ${pn(d10lord)} हैं।`),
+        `दसवाँ भाव ${sn(tenth)} राशि है, जिसके स्वामी ${pn(l10)} ${house(P[l10].house)} में हैं। आपके काम को आकार देने वाले ग्रह: ${plist(infl)}। उपयुक्त क्षेत्र: ${infl.map(career).slice(0, 3).join('; ')}। आपके अमात्यकारक (जैमिनी करियर कारक) ${pn(amk)} हैं, जो ${career(amk)} की ओर संकेत करते हैं। D10 करियर कुंडली में लग्न ${sn(d10L)} है और उसके दशमेश ${pn(d10lord)} हैं।`),
       plus: n10.plus, minus: n10.minus, delays,
       timing: timingWindows(k, significators(k, [10], [amk, 'Sun']), now),
       remedies: [...weakRemedies(a, [l10, 'Sun', 'Saturn']), L('Offer water to the Sun every morning, be punctual and keep promises at work (Saturn rewards integrity), help subordinates.', 'हर सुबह सूर्य को जल चढ़ाएँ, काम पर समय के पाबंद रहें और वादे निभाएँ (शनि ईमानदारी का फल देते हैं), अधीनस्थों की मदद करें।')],
@@ -366,7 +366,7 @@ export function lifeAreas(k, a, now = new Date()) {
     areas.push({
       id: 'health', houses: [1, 6, 8], karakas: [], icon: '🌿', title: L('Health & vitality', 'स्वास्थ्य और जीवन-शक्ति'), score, verdict: verdict(score),
       summary: L(`Lagna ${SIGNS[k.lagna.sign]} governs the ${SIGN_BODY[k.lagna.sign]}; the 6th house ${SIGNS[hs(6)]} (${SIGN_BODY[hs(6)]}) shows where illness tends to arise. ${weakBody.length ? `Areas to watch from weak or afflicted planets: ${weakBody.map((p) => `${p} (${PLANET_BODY[p]})`).join('; ')}.` : 'No planet is severely afflicted, a good sign for constitution.'}`,
-        `लग्न ${sn(k.lagna.sign)} ${signBody(k.lagna.sign)} का स्वामी है; छठा ${house(sn(hs(6)))} (${signBody(hs(6))}) दिखाता है कि रोग कहाँ से उठ सकते हैं। ${weakBody.length ? `कमज़ोर या पीड़ित ग्रहों से ध्यान देने योग्य अंग: ${weakBody.map((p) => `${pn(p)} (${body(p)})`).join('; ')}।` : 'कोई ग्रह गंभीर रूप से पीड़ित नहीं है, जो अच्छी शारीरिक बनावट का संकेत है।'}`),
+        `लग्न ${sn(k.lagna.sign)} ${signBody(k.lagna.sign)} का स्वामी है; छठा भाव ${sn(hs(6))} (${signBody(hs(6))}) दिखाता है कि रोग कहाँ से उठ सकते हैं। ${weakBody.length ? `कमज़ोर या पीड़ित ग्रहों से ध्यान देने योग्य अंग: ${weakBody.map((p) => `${pn(p)} (${body(p)})`).join('; ')}।` : 'कोई ग्रह गंभीर रूप से पीड़ित नहीं है, जो अच्छी शारीरिक बनावट का संकेत है।'}`),
       plus: [...n1.plus, ...fighters], minus: [...n1.minus, ...n8.minus.filter((x) => x.kind !== 'lord')],
       delays: [],
       timing: timingWindows(k, significators(k, [6, 8], []), now, 15, 4).map((t) => ({ ...t, caution: true })),
@@ -399,7 +399,7 @@ export function lifeAreas(k, a, now = new Date()) {
     areas.push({
       id: 'property', houses: [4], karakas: ['Mars', 'Venus'], icon: '🏡', title: L('Home, property & vehicles', 'घर, संपत्ति और वाहन'), score, verdict: verdict(score),
       summary: L(`The 4th house ${SIGNS[hs(4)]} ruled by ${l4} (in the ${ord(P[l4].house)}) shows home, land and vehicles; Mars signifies land, Venus vehicles and the Moon emotional peace at home. D4 Lagna: ${SIGNS[k.lagna.vargas.D4]}.`,
-        `चौथा ${house(sn(hs(4)))}, जिसके स्वामी ${pn(l4)} (${house(P[l4].house)} में) हैं, घर, भूमि और वाहन दिखाता है; मंगल भूमि, शुक्र वाहन और चंद्र घर में मन की शांति के कारक हैं। D4 लग्न: ${sn(k.lagna.vargas.D4)}।`),
+        `चौथा भाव (${sn(hs(4))}), जिसके स्वामी ${pn(l4)} (${house(P[l4].house)} में) हैं, घर, भूमि और वाहन दिखाता है; मंगल भूमि, शुक्र वाहन और चंद्र घर में मन की शांति के कारक हैं। D4 लग्न: ${sn(k.lagna.vargas.D4)}।`),
       plus: n4.plus, minus: n4.minus,
       delays: saturnOn(hs(4)) ? [L('Saturn on the 4th: own property comes later or after effort, often an old or inherited property.', 'चौथे भाव पर शनि: अपनी संपत्ति देर से या मेहनत के बाद मिलती है, अक्सर पुरानी या पैतृक संपत्ति।')] : [],
       timing: timingWindows(k, significators(k, [4], ['Mars', 'Venus']), now, 20, 4),
