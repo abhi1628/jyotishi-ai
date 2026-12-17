@@ -1,5 +1,7 @@
 import { buildKundli, currentDasha, VARGAS } from './kundli.js';
 import { fullAnalysis, ord } from './analysis.js';
+import { deepReading } from './reading.js';
+import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
 import { northIndian, southIndian, chartItems } from './charts.js';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, PLANET_KARAKA } from './data.js';
@@ -59,14 +61,19 @@ function readInput() {
     if (!tz) throw new Error('Please choose a place from the list or enter a time zone / UTC offset.');
     ({ utc, offsetMinutes } = localToUtc(wall, tz));
   }
-  return { name: f.name.value.trim(), gender: f.gender.value, wall, lat, lon, tz, place: f.place.value.trim(), birthUtc: utc, offsetMinutes, localTime: `${f.date.value} ${f.time.value}` };
+  return { name: f.name.value.trim(), gender: f.gender.value, node: f.node.value, wall, lat, lon, tz, place: f.place.value.trim(), birthUtc: utc, offsetMinutes, localTime: `${f.date.value} ${f.time.value}` };
+}
+
+function warTime(inp) {
+  if (/Kolkata|Calcutta/.test(inp.tz || '') && inp.offsetMinutes === 390) return 'India was on War Time (IST + 1 hour) on this date, so the clock time is converted using UTC+06:30. If the recorded time was in normal IST, type +05:30 in the UTC offset box.';
+  return '';
 }
 
 function updateTzHint() {
   try {
     const inp = readInput();
     if (isNaN(inp.birthUtc)) return;
-    $('#tz-hint').textContent = `Local time ${inp.localTime} at ${formatOffset(inp.offsetMinutes)} = ${inp.birthUtc.toISOString().replace('T', ' ').slice(0, 19)} UTC.`;
+    $('#tz-hint').innerHTML = `Local time ${esc(inp.localTime)} at ${formatOffset(inp.offsetMinutes)} = ${inp.birthUtc.toISOString().replace('T', ' ').slice(0, 19)} UTC.` + (warTime(inp) ? ` <b class="warn">${warTime(inp)}</b>` : '');
   } catch (e) { /* incomplete */ }
 }
 
@@ -88,20 +95,29 @@ function renderSaved() {
   };
 }
 function fillForm(x) { for (const [k, v] of Object.entries(x)) if (form.elements[k]) form.elements[k].value = v ?? ''; updateTzHint(); }
-function formValues() { return Object.fromEntries(['name', 'gender', 'date', 'time', 'place', 'lat', 'lon', 'tz', 'offset'].map((k) => [k, form.elements[k].value])); }
+function formValues() { return Object.fromEntries(['name', 'gender', 'date', 'time', 'place', 'lat', 'lon', 'tz', 'offset', 'node'].map((k) => [k, form.elements[k].value])); }
 
-$('#sample').addEventListener('click', () => {
-  fillForm({ name: 'Sample (Mahatma Gandhi)', gender: 'Male', date: '1869-10-02', time: '07:11:00', place: 'Porbandar, Gujarat, India', lat: '21.6417', lon: '69.6293', tz: '', offset: '+04:38' });
-});
+const SAMPLES = {
+  gandhi: { name: 'Mahatma Gandhi', gender: 'Male', date: '1869-10-02', time: '07:11:00', place: 'Porbandar, Gujarat, India', lat: '21.6417', lon: '69.6293', tz: '', offset: '+04:38' },
+  amitabh: { name: 'Amitabh Bachchan', gender: 'Male', date: '1942-10-11', time: '16:00:00', place: 'Prayagraj (Allahabad), Uttar Pradesh, India', lat: '25.4358', lon: '81.8463', tz: 'Asia/Kolkata', offset: '+05:30' },
+  sachin: { name: 'Sachin Tendulkar', gender: 'Male', date: '1973-04-24', time: '14:25:00', place: 'Mumbai, Maharashtra, India', lat: '18.9667', lon: '72.8333', tz: 'Asia/Kolkata', offset: '' },
+  srk: { name: 'Shah Rukh Khan', gender: 'Male', date: '1965-11-02', time: '02:30:00', place: 'New Delhi, Delhi, India', lat: '28.6667', lon: '77.2167', tz: 'Asia/Kolkata', offset: '' },
+  ambani: { name: 'Mukesh Ambani', gender: 'Male', date: '1957-04-19', time: '19:53:00', place: 'Aden, Yemen', lat: '12.8000', lon: '45.0000', tz: 'Asia/Aden', offset: '+03:00' },
+};
+$('#sample').addEventListener('change', (e) => { if (SAMPLES[e.target.value]) { fillForm(SAMPLES[e.target.value]); form.requestSubmit(); } e.target.value = ''; });
 
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   try {
     const inp = readInput();
+    setNodeMode(inp.node);
     const k = buildKundli(inp);
     k.input.gender = inp.gender;
+    k.input.node = inp.node;
+    k.input.warTime = warTime(inp);
     const a = fullAnalysis(k);
-    current = { k, a };
+    const d = deepReading(k, a);
+    current = { k, a, d };
     saveChart(formValues());
     history.replaceState(null, '', '#' + new URLSearchParams(formValues()).toString());
     render();
@@ -128,8 +144,8 @@ function render() {
   el.hidden = false;
   const cd = currentDasha(k.dasha);
   const sections = [
-    ['overview', 'Overview'], ['charts', 'Charts'], ['planets', 'Planets'], ['effects', 'Planet effects'],
-    ['houses', 'Houses'], ['doshas', 'Doshas'], ['yogas', 'Yogas'], ['karma', 'Past-life karma'],
+    ['overview', 'Overview'], ['charts', 'Charts'], ['king', 'The King'], ['life', 'Life areas'], ['planets', 'Planets'], ['effects', 'Planet effects'],
+    ['relations', 'Conjunctions & aspects'], ['houses', 'Houses'], ['doshas', 'Doshas & curses'], ['yogas', 'Yogas'], ['karma', 'Past-life karma'],
     ['remedies', 'Strength & remedies'], ['dasha', 'Dasha'], ['vargas', 'Divisional charts'],
   ];
   el.innerHTML = `
@@ -138,12 +154,15 @@ function render() {
       <button id="toggle-style">${chartStyle === 'north' ? 'South Indian style' : 'North Indian style'}</button>
       <button id="print">Print / PDF</button>
     </nav>
-    ${overview(k, a, cd)}
+    ${overview(k, a, cd, current.d)}
     ${charts(k)}
+    ${kingSec(current.d)}
+    ${lifeSec(current.d)}
     ${planetsTable(k, a)}
     ${effects(k, a)}
+    ${relationSec(current.d)}
     ${housesSec(k, a)}
-    ${doshaSec(a)}
+    ${doshaSec(a, current.d)}
     ${yogaSec(a)}
     ${karmaSec(a)}
     ${remedySec(k, a)}
@@ -151,19 +170,19 @@ function render() {
     ${vargaSec(k)}
   `;
   $('#toggle-style').onclick = () => { chartStyle = chartStyle === 'north' ? 'south' : 'north'; localStorage.setItem('jyotishi-ai.style', chartStyle); render(); };
-  $('#print').onclick = () => window.print();
+  $('#print').onclick = () => { el.querySelectorAll('details').forEach((x) => { x.open = true; }); window.print(); };
   $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); };
   el.querySelectorAll('.dasha-row').forEach((r) => r.addEventListener('click', () => r.nextElementSibling.classList.toggle('open')));
 }
 
-function overview(k, a, cd) {
+function overview(k, a, cd, d) {
   const i = k.input;
   const L = k.lagna, M = k.planets.Moon, Sn = k.planets.Sun;
   const present = a.doshas.filter((d) => d.present);
   const weak = P_ORDER.filter((p) => a.strength[p].label === 'Weak');
   const strong = P_ORDER.filter((p) => a.strength[p].label === 'Strong');
   return `<section id="sec-overview" class="card">
-    <h2>${esc(i.name)} — Janma Kundli</h2>
+    <h2><span class="ic">🪔</span>${esc(i.name)} · Janma Kundli</h2>
     <div class="facts">
       <div><b>Born</b>${esc(i.localTime)} (${formatOffset(i.offsetMinutes)})${i.tz ? ` · ${esc(i.tz)}` : ''}</div>
       <div><b>Place</b>${esc(i.place)} (${i.lat.toFixed(3)}, ${i.lon.toFixed(3)})</div>
@@ -176,14 +195,16 @@ function overview(k, a, cd) {
       <div><b>Vara (Vedic weekday)</b>${k.panchang.vara}</div>
       <div><b>Yoga / Karana</b>${k.panchang.yoga} / ${k.panchang.karana}</div>
       <div><b>Ayanamsa (Lahiri)</b>${dms(k.ayanamsa)}</div>
-      <div><b>Current dasha</b>${cd.map((d) => d.lord).join(' › ') || '—'}</div>
+      <div><b>Current dasha</b>${cd.map((x) => x.lord).join(' › ') || '—'}</div>
     </div>
+    <div class="insights"><h3>✨ Key insights</h3><ul>${d.insights.map((x) => `<li>${x}</li>`).join('')}</ul></div>
     <div class="summary">
       <p><b>In short:</b> ${SIGNS[L.sign]} ascendant ruled by ${SIGN_LORD[L.sign]} (${a.strength[SIGN_LORD[L.sign]].label.toLowerCase()}), Moon in ${SIGNS[M.sign]} in the ${ord(M.house)} house.
       ${strong.length ? `Strong planets: <b>${strong.join(', ')}</b>. ` : ''}${weak.length ? `Planets needing support: <b>${weak.join(', ')}</b>. ` : ''}
       ${a.lucky.yogakaraka ? `${a.lucky.yogakaraka} is your Yogakaraka (best planet for this ascendant). ` : ''}
       Doshas found: ${present.length ? present.map((d) => `<b>${esc(d.name)}</b>${d.severity ? ` (${esc(d.severity)})` : ''}`).join(', ') : 'none significant'}.
       Yogas: ${a.yogas.filter((y) => y.good).length} favourable combinations detected.</p>
+      ${k.input.warTime ? `<p class="warn">${esc(k.input.warTime)}</p>` : ''}
       <p><b>Favourable:</b> day ${a.lucky.day}, deity ${a.lucky.deity}; supportive gemstones for this ascendant: ${a.lucky.gems.join(', ')} (only after expert advice).</p>
     </div>
   </section>`;
@@ -191,7 +212,7 @@ function overview(k, a, cd) {
 
 function charts(k) {
   return `<section id="sec-charts" class="card">
-    <h2>Birth charts</h2>
+    <h2><span class="ic">🔯</span>Birth charts</h2>
     <div class="charts">
       <figure>${chartSvg(k, 'D1', 'Rashi D1')}<figcaption>Rashi (D1): the physical life</figcaption></figure>
       <figure>${chartSvg(k, 'D9', 'Navamsa D9')}<figcaption>Navamsa (D9): marriage, dharma, inner strength</figcaption></figure>
@@ -214,7 +235,7 @@ function planetsTable(k, a) {
       <td>${P.house}</td><td>${P.nakshatra.name} ${P.nakshatra.pada} <small>(${P.nakshatra.lord})</small></td><td>${SIGNS[P.vargas.D9]}</td>
       <td>${esc(s.dignity)}${s.combust ? ', combust' : ''}</td><td>${esc(a.fn[p].nature)}</td><td class="score">${bar(s.score)}</td></tr>`;
   }).join('');
-  return `<section id="sec-planets" class="card"><h2>Planetary positions</h2>
+  return `<section id="sec-planets" class="card"><h2><span class="ic">🪐</span>Planetary positions</h2>
     <div class="scroll"><table><thead><tr><th>Graha</th><th>Sign</th><th>Degree</th><th>House</th><th>Nakshatra</th><th>Navamsa</th><th>Dignity</th><th>For this Lagna</th><th>Strength</th></tr></thead><tbody>
     <tr><td><b>Lagna</b></td><td>${SIGNS[k.lagna.sign]}</td><td>${dms(k.lagna.deg)}</td><td>1</td><td>${k.lagna.nakshatra.name} ${k.lagna.nakshatra.pada}</td><td>${SIGNS[k.lagna.vargas.D9]}</td><td></td><td></td><td></td></tr>
     ${rows}</tbody></table></div>
@@ -223,7 +244,7 @@ function planetsTable(k, a) {
 }
 
 function effects(k, a) {
-  return `<section id="sec-effects" class="card"><h2>What each planet is doing in your chart</h2>
+  return `<section id="sec-effects" class="card"><h2><span class="ic">🌗</span>What each planet is doing in your chart</h2>
     ${a.houseEffects.map((e) => `<article class="effect ${e.leaning}">
       <h3>${e.planet} in the ${ord(e.house)} house <small>(${SIGNS[e.sign]})</small> ${badge(e.strength.label)} ${badge(e.nature)}</h3>
       <p class="meta">${esc(e.owns)}. Signifies ${PLANET_KARAKA[e.planet]}. ${e.strength.notes.length ? 'Factors: ' + esc(e.strength.notes.join('; ')) + '.' : ''}</p>
@@ -235,7 +256,7 @@ function effects(k, a) {
 }
 
 function housesSec(k, a) {
-  return `<section id="sec-houses" class="card"><h2>House-by-house analysis (Bhavas)</h2>
+  return `<section id="sec-houses" class="card"><h2><span class="ic">🏛️</span>House-by-house analysis (Bhavas)</h2>
     <div class="scroll"><table><thead><tr><th>House</th><th>Sign</th><th>Lord → placed in</th><th>Occupants</th><th>Aspected by</th><th>Verdict</th></tr></thead><tbody>
     ${a.houses.map((h) => `<tr><td><b>${h.num}</b> ${HOUSE_NAMES[h.num - 1]}<br><small>${esc(h.topics)}</small></td><td>${SIGNS[h.sign]}</td>
       <td>${h.lord} → ${ord(h.lordHouse)} <small>(${h.lordStrength.toLowerCase()})</small></td><td>${h.occupants.join(', ') || '—'}</td><td>${h.aspects.join(', ') || '—'}</td>
@@ -243,25 +264,68 @@ function housesSec(k, a) {
     </tbody></table></div></section>`;
 }
 
-function doshaSec(a) {
-  return `<section id="sec-doshas" class="card"><h2>Doshas</h2>
+function doshaSec(a, d) {
+  return `<section id="sec-doshas" class="card"><h2><span class="ic">⚠️</span>Doshas &amp; curses</h2>
     ${a.doshas.map((d) => `<article class="dosha ${d.present ? 'yes' : 'no'}">
       <h3>${esc(d.name)} ${d.present ? badge(d.severity || 'Present') : badge('Not present')}</h3>
       <p>${esc(d.detail)}</p>
       ${d.remedies ? `<details><summary>Remedies</summary><ul>${d.remedies.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
       ${d.timeline && d.timeline.length ? `<details><summary>Sade Sati periods</summary><ul>${d.timeline.map((t) => `<li>${esc(t.phase)}: ${fmtDate(t.start)} – ${t.end ? fmtDate(t.end) : '…'}</li>`).join('')}</ul></details>` : ''}
     </article>`).join('')}
+    <h3 class="sub">Shaap (curses) indicated in the chart</h3>
+    <p class="hint">Brihat Parashara Hora Shastra describes curses carried from past lives, read from afflictions to the karaka planets and the 5th / 9th houses. They are indications to be pacified, not certainties.</p>
+    ${d.shaap.length ? d.shaap.map((c) => `<article class="dosha yes"><h3>${esc(c.name)} ${badge(c.strength)}</h3><p>${esc(c.why)}</p><details><summary>Remedies</summary><p>${esc(c.remedy)}</p></details></article>`).join('') : '<p>No classical shaap combination is formed.</p>'}
+  </section>`;
+}
+
+function kingSec(d) {
+  return `<section id="sec-king" class="card accent-gold"><h2><span class="ic">👑</span>The King of your chart: ${d.king.king}</h2>
+    ${d.king.lines.map((l) => `<p>${l}</p>`).join('')}
+  </section>`;
+}
+
+function gauge(score) {
+  const c = score >= 66 ? 'var(--good)' : score >= 50 ? 'var(--mid)' : 'var(--bad)';
+  return `<span class="gauge" style="--p:${score};--c:${c}"><span>${score}</span></span>`;
+}
+
+function lifeSec(d) {
+  const period = (t) => `<li>${t.maha} Mahadasha / ${t.antar} Antardasha: ${fmtDate(t.start)} – ${fmtDate(t.end)}${t.score >= 2 ? ' <b class="hot">strong</b>' : ''}</li>`;
+  return `<section id="sec-life" class="card"><h2><span class="ic">🧭</span>Life areas in depth</h2>
+    <p class="hint">Each area combines the relevant houses, their lords, natural significators (karakas) and divisional charts. "Timing" lists upcoming dasha periods ruled by the planets that signify the area.</p>
+    <div class="areas">${d.areas.map((ar) => `<article class="area" id="area-${ar.id}">
+      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(ar.verdict)}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
+      <p>${esc(ar.summary)}</p>
+      <div class="cols">
+        ${ar.plus.length ? `<div><h4 class="good">Supporting factors</h4><ul>${ar.plus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        ${ar.minus.length ? `<div><h4 class="bad">Challenging factors</h4><ul>${ar.minus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      </div>
+      ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? 'Delay analysis' : 'Watch-outs'}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${ar.timing.length ? `<h4>${ar.id === 'health' ? 'Periods needing health care' : 'Timing: periods that activate this area'}</h4><ul>${ar.timing.map(period).join('')}</ul>` : ''}
+      ${ar.note ? `<p class="hint">${esc(ar.note)}</p>` : ''}
+      ${ar.transits && ar.transits.length ? `<h4>Jupiter–Saturn double transit on the 7th house / 7th lord</h4><ul>${ar.transits.map((w) => `<li>${fmtDate(w.start)} – ${fmtDate(w.end)}</li>`).join('')}</ul><p class="hint">Classical rule: marriage usually happens when a supporting dasha runs and Jupiter and Saturn both influence the 7th house or its lord.</p>` : ''}
+      <details><summary>Remedies for this area</summary><ul>${ar.remedies.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
+    </article>`).join('')}</div>
+  </section>`;
+}
+
+function relationSec(d) {
+  return `<section id="sec-relations" class="card"><h2><span class="ic">🔗</span>Conjunctions &amp; aspects</h2>
+    <p class="hint">Planets in the same house blend their energies; a planet's aspect (drishti) is its gaze, which can protect, restrain or provoke.</p>
+    ${d.rel.conj.length ? d.rel.conj.map((c) => `<article class="effect mixed"><h3>${c.pair.join(' + ')} in the ${ord(c.house)} house <small>(${c.orb.toFixed(1)}° apart)</small></h3><p>${esc(c.text)}</p></article>`).join('') : '<p>No two planets share a house.</p>'}
+    <h3 class="sub">Important aspects</h3>
+    <ul class="aspects">${d.rel.aspects.map((x) => `<li><b>${x.from} → ${x.to}:</b> ${esc(x.text)}</li>`).join('')}</ul>
   </section>`;
 }
 
 function yogaSec(a) {
-  return `<section id="sec-yogas" class="card"><h2>Yogas (planetary combinations)</h2>
+  return `<section id="sec-yogas" class="card"><h2><span class="ic">🌟</span>Yogas (planetary combinations)</h2>
     ${a.yogas.length ? `<ul class="yogas">${a.yogas.map((y) => `<li class="${y.good ? 'good' : 'bad'}"><b>${esc(y.name)}</b>: ${esc(y.detail)}</li>`).join('')}</ul>` : '<p>No major classical yogas detected.</p>'}
   </section>`;
 }
 
 function karmaSec(a) {
-  return `<section id="sec-karma" class="card"><h2>Past-life karma reflected in this life</h2>
+  return `<section id="sec-karma" class="card"><h2><span class="ic">♾️</span>Past-life karma reflected in this life</h2>
     <p class="hint">Jyotish reads past-life tendencies through Rahu–Ketu, the Atmakaraka, the 5th, 9th and 12th houses, Saturn and the D60 chart.</p>
     ${a.karmic.items.map((it) => `<article><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></article>`).join('')}
   </section>`;
@@ -269,7 +333,7 @@ function karmaSec(a) {
 
 function remedySec(k, a) {
   const all = P_ORDER.map((p) => `<tr><td><b>${p}</b></td><td class="score">${bar(a.strength[p].score)}</td><td>${badge(a.strength[p].label)}</td><td><small>${esc(a.strength[p].notes.join('; '))}</small></td></tr>`).join('');
-  return `<section id="sec-remedies" class="card"><h2>Planet strength &amp; remedies</h2>
+  return `<section id="sec-remedies" class="card"><h2><span class="ic">💎</span>Planet strength &amp; remedies</h2>
     <div class="scroll"><table><thead><tr><th>Graha</th><th>Strength</th><th></th><th>Why</th></tr></thead><tbody>${all}</tbody></table></div>
     ${a.remedies.length ? a.remedies.map((r) => `<article class="remedy">
       <h3>Strengthen ${r.planet} (${PLANET_HINDI[r.planet]}) ${badge(r.nature)}</h3>
@@ -293,7 +357,7 @@ function dashaSec(k, cd) {
       <tr class="sub ${active ? 'open' : ''}"><td colspan="4"><div class="antar">${m.sub.map((s) => `<span class="${s.start <= now && now < s.end ? 'active' : ''}">${m.lord}–${s.lord}: ${fmtDate(s.start)} → ${fmtDate(s.end)}</span>`).join('')}</div></td></tr>`;
   }).join('');
   const lord = cd[0]?.lord;
-  return `<section id="sec-dasha" class="card"><h2>Vimshottari Dasha</h2>
+  return `<section id="sec-dasha" class="card"><h2><span class="ic">⏳</span>Vimshottari Dasha</h2>
     <p>Balance at birth: ${k.dasha.balance.lord} dasha, ${k.dasha.balance.years.toFixed(2)} years.
     ${cd.length ? `Running now: <b>${cd.map((d) => d.lord).join(' › ')}</b> (Mahadasha ${fmtDate(cd[0].start)} – ${fmtDate(cd[0].end)}). ${lord ? `${lord} is in your ${ord(k.planets[lord].house)} house, so this period activates ${esc(HOUSE_TOPIC(k.planets[lord].house))}.` : ''}` : ''}</p>
     <div class="scroll"><table class="dasha"><thead><tr><th>Mahadasha</th><th>From</th><th>To</th><th>Theme</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -308,7 +372,7 @@ function vargaSec(k) {
     const obj = p === 'Lagna' ? k.lagna : k.planets[p];
     return `<tr><td><b>${p}</b></td>${Object.keys(VARGAS).map((v) => `<td>${SIGNS[obj.vargas[v]].slice(0, 3)}</td>`).join('')}</tr>`;
   }).join('');
-  return `<section id="sec-vargas" class="card"><h2>Divisional charts (Shodashvarga)</h2>
+  return `<section id="sec-vargas" class="card"><h2><span class="ic">🧩</span>Divisional charts (Shodashvarga)</h2>
     <label>Show chart <select id="varga-pick">${opts}</select></label>
     <div class="charts single"><figure id="varga-chart">${chartSvg(k, 'D10', 'D10')}</figure></div>
     <div class="scroll"><table class="vargas"><thead><tr><th></th>${Object.keys(VARGAS).map((v) => `<th>${v}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>

@@ -3,24 +3,38 @@
 // Timezone history: the browser's built-in IANA tz database via Intl, which knows
 // historical offsets such as India's +06:30 war time (1942-45) and older local mean times.
 
+// Old and alternate names of Indian (and nearby) cities that geocoders may not know.
+const ALIASES = {
+  allahabad: 'Prayagraj', bombay: 'Mumbai', calcutta: 'Kolkata', madras: 'Chennai', bangalore: 'Bengaluru',
+  poona: 'Pune', baroda: 'Vadodara', benares: 'Varanasi', banaras: 'Varanasi', kashi: 'Varanasi', cawnpore: 'Kanpur',
+  simla: 'Shimla', mysore: 'Mysuru', calicut: 'Kozhikode', trivandrum: 'Thiruvananthapuram', gurgaon: 'Gurugram',
+  cochin: 'Kochi', pondicherry: 'Puducherry', mangalore: 'Mangaluru', belgaum: 'Belagavi', gulbarga: 'Kalaburagi',
+  hubli: 'Hubballi', tuticorin: 'Thoothukudi', trichy: 'Tiruchirappalli', vizag: 'Visakhapatnam', faizabad: 'Ayodhya',
+  mughalsarai: 'Pandit Deen Dayal Upadhyaya Nagar', jubbulpore: 'Jabalpur', ootacamund: 'Ooty', baroach: 'Bharuch',
+};
+
 export async function searchPlaces(query) {
   const q = query.trim();
   if (q.length < 2) return [];
+  const head = q.split(',')[0].trim();
+  const name = ALIASES[head.toLowerCase()] || head;
   try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.split(',')[0])}&count=10&language=en&format=json`;
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=20&language=en&format=json`;
     const res = await fetch(url);
     const data = await res.json();
-    let results = (data.results || []).map((r) => ({
-      label: [r.name, r.admin2 && r.admin2 !== r.name ? r.admin2 : null, r.admin1, r.country].filter(Boolean).join(', '),
-      lat: r.latitude, lon: r.longitude, tz: r.timezone,
-    }));
+    let results = (data.results || [])
+      .sort((x, y) => (y.population || 0) - (x.population || 0))
+      .map((r) => ({
+        label: [r.name, r.admin2 && r.admin2 !== r.name ? r.admin2 : null, r.admin1, r.country].filter(Boolean).join(', '),
+        lat: r.latitude, lon: r.longitude, tz: r.timezone, pop: r.population || 0,
+      }));
     // If the user typed "City, State/Country", prefer matching entries.
     const rest = q.split(',').slice(1).map((s) => s.trim().toLowerCase()).filter(Boolean);
     if (rest.length) {
       const m = results.filter((r) => rest.every((t) => r.label.toLowerCase().includes(t)));
       if (m.length) results = m;
     }
-    if (results.length) return results;
+    if (results.length) return results.slice(0, 10);
   } catch (e) { console.warn('Open-Meteo geocoding failed', e); }
   return nominatim(q);
 }

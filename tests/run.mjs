@@ -9,9 +9,10 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/vendor/astronomy.browser.min.js', import.meta.url), 'utf8'), ctx);
 globalThis.Astronomy = ctx.Astronomy;
 
-const { ayanamsaAt, ascendant } = await import('../js/astro.js');
+const { ayanamsaAt, ascendant, planetPositions, setNodeMode } = await import('../js/astro.js');
 const { buildKundli, currentDasha } = await import('../js/kundli.js');
 const { fullAnalysis } = await import('../js/analysis.js');
+const { deepReading } = await import('../js/reading.js');
 const { localToUtc } = await import('../js/geo.js');
 const { SIGNS } = await import('../js/data.js');
 
@@ -58,6 +59,52 @@ test('Mahatma Gandhi chart (2 Oct 1869, 07:11 LMT, Porbandar) matches the classi
   assert.ok(a.doshas.some((d) => d.name === 'Grahan Dosha'));
   assert.equal(a.fn.Saturn.nature, 'Yogakaraka');
   assert.equal(currentDasha(k.dasha, new Date('1947-08-15'))[0].lord, 'Jupiter');
+});
+
+const fixtures = JSON.parse(fs.readFileSync(new URL('./swisseph-fixtures.json', import.meta.url), 'utf8'));
+const arcsec = (a, b) => Math.abs(((a - b + 540) % 360) - 180) * 3600;
+
+test(`Planets, nodes and ascendant match Swiss Ephemeris (Lahiri) on ${fixtures.length} charts incl. Sachin, SRK, Ambani, Amitabh`, () => {
+  let worst = { planet: 0, node: 0, asc: 0 };
+  for (const f of fixtures) {
+    const d = new Date(f.utcMs);
+    setNodeMode('mean');
+    const pos = planetPositions(d);
+    for (const p of ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']) {
+      const e = arcsec(pos[p].lon, f[p]); worst.planet = Math.max(worst.planet, e);
+      assert.ok(e < 30, `${f.name} ${p} off by ${e.toFixed(1)}"`);
+    }
+    const em = arcsec(pos.Rahu.lon, f.RahuMean); worst.node = Math.max(worst.node, em);
+    assert.ok(em < 5, `${f.name} mean node off by ${em.toFixed(1)}"`);
+    setNodeMode('true');
+    const et = arcsec(planetPositions(d).Rahu.lon, f.RahuTrue); worst.node = Math.max(worst.node, et);
+    assert.ok(et < 60, `${f.name} true node off by ${et.toFixed(1)}"`);
+    setNodeMode('mean');
+    const ea = arcsec(ascendant(d, f.lat, f.lon).asc, f.Asc); worst.asc = Math.max(worst.asc, ea);
+    assert.ok(ea < 5, `${f.name} ascendant off by ${ea.toFixed(1)}"`);
+  }
+  console.log(`   worst error: planets ${worst.planet.toFixed(1)}", nodes ${worst.node.toFixed(1)}", ascendant ${worst.asc.toFixed(1)}"`);
+});
+
+test('Amitabh Bachchan matches AstroSage published positions within 2 arc-minutes', () => {
+  const birthUtc = new Date(Date.UTC(1942, 9, 11, 16, 0) - 5.5 * 3600000);
+  const k = buildKundli({ name: 'AB', birthUtc, lat: 25 + 57 / 60, lon: 81 + 50 / 60 });
+  const ref = { Lagna: [10, 21, 26, 42], Moon: [6, 10, 54, 35], Sun: [5, 24, 25, 38], Mars: [5, 22, 39, 14], Mercury: [5, 23, 36, 15], Jupiter: [3, 0, 32, 57], Venus: [5, 15, 15, 7], Saturn: [1, 19, 13, 22], Rahu: [4, 8, 46, 32] };
+  for (const [p, [sign, d, m, s]] of Object.entries(ref)) {
+    const lon = p === 'Lagna' ? k.lagna.lon : k.planets[p].lon;
+    assert.ok(arcsec(lon, sign * 30 + dmsToDeg(d, m, s)) < 120, p);
+  }
+});
+
+test('Deep reading runs for every fixture chart without errors', () => {
+  for (const f of fixtures) {
+    const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+    k.input.gender = 'female';
+    const a = fullAnalysis(k, new Date('2026-01-01'));
+    const d = deepReading(k, a, new Date('2026-01-01'));
+    assert.ok(d.areas.length >= 9 && d.king.lines.length >= 3);
+    for (const ar of d.areas) assert.ok(ar.score >= 0 && ar.score <= 100 && ar.summary.length > 20, ar.id);
+  }
 });
 
 console.log(`\n${passed} tests passed`);

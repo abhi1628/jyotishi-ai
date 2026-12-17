@@ -29,7 +29,7 @@ export function dignity(planet, sign, deg) {
   return 'Neutral sign';
 }
 
-const DIGNITY_SCORE = { Exalted: 25, Moolatrikona: 20, 'Own sign': 15, 'Friendly sign': 7, 'Neutral sign': 0, 'Enemy sign': -10, Debilitated: -25 };
+const DIGNITY_SCORE = { Exalted: 24, Moolatrikona: 18, 'Own sign': 15, 'Friendly sign': 6, 'Neutral sign': 0, 'Enemy sign': -7, Debilitated: -20 };
 
 // Which signs (counted from a planet) it aspects.
 export function aspectedSigns(planet, sign) {
@@ -99,7 +99,7 @@ export function planetStrength(k) {
     if (KENDRA.includes(h) || TRIKONA.includes(h)) { s += 8; notes.push(`in ${ord(h)} house (kendra/trikona)`); }
     if (DUSTHANA.includes(h)) {
       if (NATURAL_MALEFICS.includes(p) && h === 6) { s += 5; notes.push('malefic in 6th: good for fighting obstacles'); }
-      else { s -= 10; notes.push(`in ${ord(h)} house (dusthana)`); }
+      else { s -= 8; notes.push(`in ${ord(h)} house (dusthana)`); }
     }
     if ([3, 11].includes(h) && NATURAL_MALEFICS.includes(p)) { s += 6; notes.push('malefic in upachaya house'); }
     if (DIG_BALA[p] === h) { s += 8; notes.push('directional strength (dig bala)'); }
@@ -109,7 +109,7 @@ export function planetStrength(k) {
     if (COMBUST_ORB[p]) {
       const orb = (P.retro && COMBUST_ORB_RETRO[p]) || COMBUST_ORB[p];
       const dist = Math.abs(angDiff(sun.lon, P.lon));
-      if (dist < orb) { combust = true; s -= 15; notes.push(`combust (${dist.toFixed(1)}° from Sun)`); }
+      if (dist < orb) { combust = true; const deep = dist < orb / 2; s -= deep ? 12 : 6; notes.push(`${deep ? 'deeply ' : ''}combust (${dist.toFixed(1)}° from Sun)`); }
     }
     if (P.retro && !['Rahu', 'Ketu', 'Sun', 'Moon'].includes(p)) { s += 5; notes.push('retrograde (cheshta bala)'); }
     // Navamsa
@@ -129,7 +129,7 @@ export function planetStrength(k) {
     const aspecting = aspectsOn(k, P.sign).filter((q) => q !== p && !together.includes(q));
     if (together.includes('Jupiter') || aspecting.includes('Jupiter')) { s += 6; notes.push('protected by Jupiter'); }
     for (const m of ['Saturn', 'Rahu', 'Ketu', 'Mars']) {
-      if (m !== p && together.includes(m)) { s -= 5; notes.push(`afflicted by conjunction with ${m}`); }
+      if (m !== p && together.includes(m)) { s -= 4; notes.push(`afflicted by conjunction with ${m}`); }
     }
     // Graha yuddha (planetary war) among Mars..Saturn within 1°
     if (['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'].includes(p)) {
@@ -141,7 +141,8 @@ export function planetStrength(k) {
         }
       }
     }
-    s = Math.max(0, Math.min(100, Math.round(s)));
+    // Soft-limit into 0-100 so extreme combinations stay distinguishable.
+    s = Math.round(100 / (1 + Math.exp(-(s - 50) / 24)));
     out[p] = { score: s, label: s >= 65 ? 'Strong' : s >= 45 ? 'Moderate' : 'Weak', dignity: dig, combust, neechaBhanga, notes };
   }
   return out;
@@ -171,11 +172,15 @@ export function houseReport(k, strength) {
     const aspects = aspectsOn(k, h.sign).filter((p) => !h.occupants.includes(p));
     const benefics = [...h.occupants, ...aspects].filter((p) => NATURAL_BENEFICS.includes(p));
     const malefics = [...h.occupants, ...aspects].filter((p) => NATURAL_MALEFICS.includes(p));
-    let score = strength[lord].score;
-    score += benefics.length * 6 - malefics.length * 4;
-    if (DUSTHANA.includes(L.house) && ![6, 8, 12].includes(h.num)) score -= 10;
+    // Start neutral, then weigh the lord, occupants and aspects.
+    let score = 50 + 0.55 * (strength[lord].score - 50);
+    for (const p of h.occupants) score += 0.15 * (strength[p].score - 50);
+    // A malefic in its own sign protects its house rather than harming it.
+    const ownMalefic = (p) => SIGN_LORD[h.sign] === p;
+    score += benefics.length * 6 - malefics.filter((p) => !ownMalefic(p)).length * 4;
+    if (DUSTHANA.includes(L.house) && ![6, 8, 12].includes(h.num)) score -= 7;
     if (KENDRA.includes(L.house) || TRIKONA.includes(L.house)) score += 5;
-    score = Math.max(0, Math.min(100, Math.round(score)));
+    score = Math.max(5, Math.min(95, Math.round(score)));
     return {
       ...h, topics: HOUSE_TOPICS[h.num - 1], lordHouse: L.house, lordStrength: strength[lord].label,
       aspects, score, verdict: score >= 62 ? 'Well supported' : score >= 45 ? 'Mixed' : 'Needs care',

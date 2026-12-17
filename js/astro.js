@@ -38,6 +38,23 @@ function meanNode(time) {
   return norm(125.0445479 - 1934.1362891 * T + 0.0020754 * T * T + (T * T * T) / 467441 - (T * T * T * T) / 60616000);
 }
 
+// True (osculating) lunar node, from the Moon's instantaneous orbital plane,
+// in the true ecliptic of date. Agrees with Swiss Ephemeris' TRUE_NODE to < 1'.
+function trueNode(time) {
+  const s = A.GeoMoonState(time);
+  const r = A.Ecliptic(new A.Vector(s.x, s.y, s.z, time)).vec;
+  const v = A.Ecliptic(new A.Vector(s.vx, s.vy, s.vz, time)).vec;
+  const hx = r.y * v.z - r.z * v.y, hy = r.z * v.x - r.x * v.z;
+  return norm(Math.atan2(hx, -hy) / D2R);
+}
+
+let NODE_MODE = 'mean';
+export function setNodeMode(mode) { NODE_MODE = mode === 'true' ? 'true' : 'mean'; }
+export function getNodeMode() { return NODE_MODE; }
+function rahuSidereal(time) {
+  return NODE_MODE === 'true' ? norm(trueNode(time) - lahiriTrue(time)) : norm(meanNode(time) - lahiriMean(time));
+}
+
 function tropicalLongitude(name, time) {
   if (name === 'Moon') return A.EclipticGeoMoon(time).lon;
   if (name === 'Sun') return A.SunPosition(time).elon;
@@ -46,8 +63,8 @@ function tropicalLongitude(name, time) {
 }
 
 function siderealLongitude(name, time) {
-  if (name === 'Rahu') return norm(meanNode(time) - lahiriMean(time));
-  if (name === 'Ketu') return norm(meanNode(time) - lahiriMean(time) + 180);
+  if (name === 'Rahu') return rahuSidereal(time);
+  if (name === 'Ketu') return norm(rahuSidereal(time) + 180);
   return norm(tropicalLongitude(name, time) - lahiriTrue(time));
 }
 
@@ -65,7 +82,7 @@ export function planetPositions(date) {
   for (const p of PLANETS) {
     const lon = siderealLongitude(p, time);
     const speed = angDiff(siderealLongitude(p, before), siderealLongitude(p, after)); // deg/day
-    out[p] = { name: p, lon, speed, retro: p === 'Rahu' || p === 'Ketu' ? true : speed < 0 };
+    out[p] = { name: p, lon, speed, retro: speed < 0 };
   }
   return out;
 }

@@ -1,29 +1,98 @@
+<div align="center">
+
 # 🪔 Jyotishi AI
 
-A complete **Vedic (Parashari) Kundli and life-analysis** web app that runs entirely in the browser and is hosted on GitHub Pages.
-Enter name, date, time and place of birth and get:
+**A complete Vedic Kundli and life reading that runs entirely in your browser.**
 
-- **Accurate sidereal chart**: planetary positions from [Astronomy Engine](https://github.com/cosinekitty/astronomy) (sub-arcminute), **Lahiri (Chitrapaksha) ayanamsa** (matches Jagannatha Hora tables to ±1″), mean Rahu/Ketu, whole-sign houses.
-- **Place & historical time zone**: city search (Open-Meteo / OpenStreetMap) and the browser's IANA time-zone history, so births during India's 1942–45 war time or before 1947 local times are handled. Manual UTC offset override available.
-- **Charts**: Rashi (D1), Navamsa (D9), Chandra kundli, and all major divisional charts (D2, D3, D4, D7, D10, D12, D16, D20, D24, D30, D60), in **North Indian or South Indian** style.
-- **Panchang at birth**: tithi, nakshatra & pada, yoga, karana, Vedic weekday (sunrise-based), gana, nadi.
-- **Planet-in-house effects** for all nine grahas (good and challenging results, weighted by the planet's strength).
-- **House-by-house (bhava) analysis**: lord placement, occupants, aspects, verdict.
-- **Doshas**: Mangal (with cancellations), Kaal Sarp (12 types), Pitra, Grahan, Guru Chandal, Shrapit, Angarak, Vish, Kemadruma, Gandmool, current **Sade Sati / Dhaiya** with dates.
-- **Yogas**: Gaja Kesari, Budhaditya, Pancha Mahapurusha, Raja, Dhana, Vipareeta Raja, Neecha Bhanga, Adhi, Sunapha/Anapha/Durudhara, Amala, Lakshmi, Saraswati, Parivartana and more.
-- **Past-life karma**: Rahu–Ketu axis, Ketu's sign, Atmakaraka and Karakamsa, 5th/9th/12th houses, Saturn's karmic area, D60 shashtiamsa.
-- **Planet strength (0–100) and remedies** for weak planets: beej mantra with japa count, deity, daan, fasting, lifestyle, and **gemstone advice that respects functional benefic/malefic status** for the ascendant.
-- **Vimshottari dasha** with antardashas and the currently running period.
-- Saved charts on your device, shareable link, print / PDF.
+Enter name, date, time and place of birth, and get an astronomically precise sidereal chart and a detailed reading: what every planet is doing, doshas and curses, past-life karma, wealth, career, marriage (including delays and timing), children, health, and remedies for weak planets.
 
-No birth data is sent to any server (only the place name you type is sent to the geocoder).
+### [▶ Open the app: abhi1628.github.io/jyotishi-ai](https://abhi1628.github.io/jyotishi-ai/)
 
-## Run locally
+<img src="docs/home.png" alt="Jyotishi AI home screen" width="820">
 
-Any static server works:
+</div>
+
+---
+
+## Contents
+
+- [What you get](#what-you-get)
+- [Accuracy](#accuracy)
+- [How the reading works](#how-the-reading-works)
+- [Screenshots](#screenshots)
+- [Run it locally](#run-it-locally)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Conventions and options](#conventions-and-options)
+- [Privacy](#privacy)
+- [Disclaimer](#disclaimer)
+
+## What you get
+
+| Section | What it covers |
+| --- | --- |
+| **Overview** | Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
+| **Charts** | Rashi (D1), Navamsa (D9) and Chandra Kundli, in **North Indian or South Indian** style |
+| **The King** | Your Lagna lord as the chart's King: how strong it is, whether it can balance weak planets, which weak planets it directly oversees and which are its enemies |
+| **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each one has a 0–100 score, supporting and challenging factors, **delay analysis**, **timing** from upcoming dasha periods, and remedies |
+| **Marriage detail** | 7th house, 7th lord, Venus or Jupiter (by gender), Navamsa, Mangal dosha, Saturn's influence, an estimate of when marriage is likely, and **Jupiter–Saturn double transit** windows |
+| **Planet effects** | Each of the nine grahas in its house, with good and challenging results weighted by its actual strength, plus dignity, functional nature for your ascendant, and the houses it rules |
+| **Conjunctions and aspects** | What each pair of planets in a house means (for example, Mars + Ketu as anger in the bloodline), and key aspects (for example, Jupiter's gaze restraining Rahu, Saturn's aspect on the Moon) |
+| **Doshas and curses** | Mangal (with classical cancellations), Kaal Sarp (12 named types), Pitra, Grahan, Guru Chandal, Shrapit, Angarak, Vish, Kemadruma, Gandmool, current **Sade Sati or Dhaiya** with dates; **Shaap** (Pitru, Matru, Bhratru, Matula, Brahma, Patni, Preta and Sarpa) from Brihat Parashara Hora Shastra |
+| **Yogas** | Gaja Kesari, Budhaditya, Pancha Mahapurusha, Raja, Dhana, Vipareeta Raja, Neecha Bhanga, Adhi, Sunapha, Anapha, Durudhara, Amala, Lakshmi, Saraswati, Parivartana and more |
+| **Past-life karma** | Rahu–Ketu axis, Ketu's sign, Atmakaraka and Karakamsa, 5th house (purva punya), 9th house (ancestors), 12th house, Saturn's karmic area, and the D60 shashtiamsa |
+| **Strength and remedies** | A transparent 0–100 strength index for each planet. For weak planets: beej mantra with japa count, deity, daan, fast, lifestyle, and **gemstone advice only when the planet is a functional benefic** for your ascendant |
+| **Vimshottari dasha** | Mahadashas and Antardashas with dates; the current period is highlighted |
+| **Divisional charts** | D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D30 and D60, in a table and as charts |
+
+Charts are saved on your device, the URL can be shared, and the whole report can be printed or saved as a PDF.
+
+## Accuracy
+
+Precision was the first goal. Every number below is checked by the automated tests in [`tests/run.mjs`](tests/run.mjs).
+
+| Check | Result |
+| --- | --- |
+| Planets vs **Swiss Ephemeris** (Lahiri), 30 charts from 1869 to 2050 | worst error **10.5″** (arc-seconds) |
+| Ascendant vs Swiss Ephemeris | worst error **0.2″** |
+| Mean and true Rahu vs Swiss Ephemeris | within **33″** |
+| Lahiri ayanamsa vs Jagannatha Hora's published tables (1950–2025) | within **1″** |
+| Amitabh Bachchan vs AstroSage's published chart | all planets and Lagna within 2′ |
+| Gandhi, Sachin Tendulkar, Shah Rukh Khan, Mukesh Ambani | signs, nakshatras and Lagna match Swiss Ephemeris |
+| Historical time zones | India's War Time (UTC+6:30, 1942–45) and pre-1947 local times applied automatically |
+
+For context, one arc-minute (60″) of Lagna corresponds to about 4 seconds of birth time, so the chart is far more precise than any recorded birth time.
+
+## How the reading works
+
+The reading is rule-based and follows classical Parashari principles, so every statement can be traced to a factor in your chart.
+
+1. **Astronomy.** Planetary positions come from [Astronomy Engine](https://github.com/cosinekitty/astronomy). They are converted to the sidereal zodiac using the Lahiri ayanamsa: the 1956 Indian Calendar Reform Committee value, carried forward with IAU 2006 precession and nutation.
+2. **Strength.** Each planet gets a score from its dignity (exalted, moolatrikona, own sign, friendly, enemy or debilitated), its house, directional strength (dig bala), combustion, retrogression, navamsa (including vargottama and neecha bhanga), the Moon's brightness, conjunctions, Jupiter's protection and planetary war.
+3. **Functional nature.** For your ascendant, each planet is classed as benefic, malefic, neutral or **Yogakaraka** based on the houses it rules. This decides, for example, whether a gemstone is advisable.
+4. **Houses and life areas.** Each house is judged by its lord's strength and placement, its occupants, and the benefic or malefic aspects it receives. Life areas combine the relevant houses with their natural significators and divisional charts (D9 for marriage, D10 for career, D7 for children, D24 for education, D4 for property).
+5. **Timing.** Upcoming Vimshottari periods whose lords signify an area are listed. When both the Mahadasha and Antardasha lords signify the area, the period is marked "strong". For marriage, Jupiter–Saturn double transits over the 7th house or its lord are computed as well.
+
+## Screenshots
+
+| Overview and key insights | The King |
+| --- | --- |
+| <img src="docs/overview.png" width="420"> | <img src="docs/king.png" width="420"> |
+
+| Life areas: marriage | Charts |
+| --- | --- |
+| <img src="docs/marriage.png" width="420"> | <img src="docs/charts.png" width="420"> |
+
+<img src="docs/mobile.png" width="260" alt="Mobile view">
+
+## Run it locally
+
+No build step is needed: it is plain HTML, CSS and JavaScript modules.
 
 ```sh
-python3 -m http.server 8000
+git clone https://github.com/abhi1628/jyotishi-ai
+cd jyotishi-ai
+python3 -m http.server 8000   # or any static server
 # open http://localhost:8000
 ```
 
@@ -33,20 +102,40 @@ python3 -m http.server 8000
 node tests/run.mjs
 ```
 
-The tests check the ayanamsa against published Lahiri tables, the ascendant against the horizon, historical time-zone handling, and a full well-known chart (Mahatma Gandhi: Libra lagna, Moon in Ashlesha).
+The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, and a run of the full reading on every fixture.
 
-## Structure
+## Project structure
 
 | File | Purpose |
 | --- | --- |
-| `js/astro.js` | Sidereal positions, ayanamsa, ascendant, sunrise |
-| `js/kundli.js` | Chart assembly, nakshatra, vargas, panchang, Vimshottari dasha |
-| `js/analysis.js` | Dignity, strength, functional nature, doshas, yogas, karma, remedies |
-| `js/data.js` | Classical reference data and interpretation texts |
-| `js/charts.js` | North / South Indian SVG charts |
-| `js/geo.js` | Place search and time-zone conversion |
+| `index.html`, `css/style.css` | Page and design (light and dark mode, mobile friendly, print-ready) |
+| `js/astro.js` | Sidereal positions, Lahiri ayanamsa, mean and true nodes, ascendant, sunrise |
+| `js/kundli.js` | Chart assembly, nakshatra, 13 divisional charts, panchang, Vimshottari dasha |
+| `js/analysis.js` | Dignity, strength, functional nature, house judgement, doshas, yogas, karma, remedies |
+| `js/reading.js` | In-depth reading: the King, conjunctions and aspects, shaap, life areas, timing, double transits |
+| `js/data.js`, `js/reading-data.js` | Classical reference data and interpretation texts |
+| `js/charts.js` | North and South Indian SVG charts |
+| `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |
+| `js/vendor/astronomy.browser.min.js` | Astronomy Engine 2.1.19 (MIT) |
+
+## Conventions and options
+
+- **Zodiac:** sidereal, Lahiri (Chitrapaksha) ayanamsa.
+- **Houses:** whole-sign from the Lagna (Parashari).
+- **Rahu and Ketu:** mean node by default, which matches AstroSage and most panchangs. The true node can be selected in the form.
+- **Dasha:** Vimshottari with years of 365.2425 days, starting from the Moon's nakshatra balance.
+- **Vedic weekday:** counted from sunrise to sunrise.
+- **Birth time:** if India's war time (1942–45) applies and your recorded time was in plain IST, enter `+05:30` in the UTC offset box.
+
+## Privacy
+
+All calculations happen in your browser. Birth details are never uploaded. Only the place name you type is sent to the geocoding service ([Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), or OpenStreetMap Nominatim as a fallback). Saved charts stay in your browser's local storage.
 
 ## Disclaimer
 
-Jyotish is a traditional system of interpretation. This tool is for reflection and learning; consult a qualified astrologer before wearing gemstones or making important decisions.
+Jyotish is a traditional system of interpretation, not a science. Use this reading for reflection and learning. Consult a qualified astrologer before wearing gemstones, and a qualified professional before making medical, financial or legal decisions.
+
+## License
+
+[MIT](LICENSE). Astronomy Engine © Don Cross, MIT License.
