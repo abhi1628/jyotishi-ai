@@ -389,9 +389,10 @@ function lifeSec(d) {
     const why = [...new Set([role(tt.maha, ar), role(tt.antar, ar)])].filter(Boolean).join(' · ');
     return `<li>${L(`${tt.maha} Mahadasha / ${tt.antar} Antardasha`, `${pn(tt.maha)} महादशा / ${pn(tt.antar)} अंतर्दशा`)}: ${fmtDate(tt.start)} – ${fmtDate(tt.end)}${tt.score >= 2 ? ` <b class="hot">${L('strong', 'प्रबल')}</b>` : ''}${why ? `<span class="why">${esc(why)}</span>` : ''}</li>`;
   };
+  let noteShown = false;
   return `<section id="sec-life" class="card"><h2><span class="ic">🧭</span>${L('Life areas in depth', 'जीवन-क्षेत्र विस्तार से')}</h2>
     ${explain(section('life'), L('How to read this section', 'यह भाग कैसे पढ़ें'))}
-    <div class="areas">${d.areas.map((ar) => `<article class="area" id="area-${ar.id}">
+    <div class="areas">${d.areas.map((ar) => { const firstTiming = !noteShown && ar.timing.length; if (firstTiming) noteShown = true; return `<article class="area" id="area-${ar.id}">
       <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
       <p>${esc(ar.summary)}</p>
       <div class="cols">
@@ -399,11 +400,11 @@ function lifeSec(d) {
         ${ar.minus.length ? `<div><h4 class="bad">${L('Challenging factors', 'चुनौतीपूर्ण कारक')}</h4><ul class="factors">${ar.minus.map(factor).join('')}</ul></div>` : ''}
       </div>
       ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? L('Delay analysis: why it may come late', 'देरी का विश्लेषण: यह देर से क्यों आ सकता है') : L('Watch-outs', 'सावधानियाँ')}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${ar.timing.length ? `<h4>${ar.id === 'health' ? L('Periods needing health care', 'स्वास्थ्य पर ध्यान देने का समय') : L('Favourable periods (dasha) that activate this area', 'अनुकूल समय (दशा) जो इस क्षेत्र को सक्रिय करते हैं')}</h4><p class="dasha-note">${dashaShort()}</p><ul class="factors">${ar.timing.map(period(ar)).join('')}</ul>` : ''}
+      ${ar.timing.length ? `<h4>${ar.id === 'health' ? L('Periods needing health care', 'स्वास्थ्य पर ध्यान देने का समय') : L('Favourable periods (dasha) that activate this area', 'अनुकूल समय (दशा) जो इस क्षेत्र को सक्रिय करते हैं')}</h4>${firstTiming ? `<p class="dasha-note">${dashaShort()}</p>` : `<details class="dasha-note"><summary>ⓘ ${L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?')}</summary>${dashaShort()}</details>`}<ul class="factors">${ar.timing.map(period(ar)).join('')}</ul>` : ''}
       ${ar.note ? `<p class="hint">${esc(ar.note)}</p>` : ''}
       ${ar.transits && ar.transits.length ? `<h4>${L('Jupiter–Saturn double transit on the 7th house / 7th lord', 'सातवें भाव / सप्तमेश पर गुरु-शनि का दोहरा गोचर')}</h4><ul>${ar.transits.map((w) => `<li>${fmtDate(w.start)} – ${fmtDate(w.end)}</li>`).join('')}</ul><p class="hint">${L('Classical rule: marriage usually happens when a supporting dasha runs and Jupiter and Saturn both influence the 7th house or its lord.', 'शास्त्रीय नियम: विवाह प्रायः तब होता है जब सहायक दशा चल रही हो और गुरु व शनि दोनों सातवें भाव या उसके स्वामी को प्रभावित करें।')}</p>` : ''}
       <details><summary>${L('Remedies for this area', 'इस क्षेत्र के उपाय')}</summary><ul>${ar.remedies.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
-    </article>`).join('')}</div>
+    </article>`; }).join('')}</div>
   </section>`;
 }
 
