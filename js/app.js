@@ -19,21 +19,28 @@ const form = $('#birth-form');
 const placeInput = $('#place');
 const results = $('#place-results');
 let searchTimer;
+let lastResults = [];
+function choosePlace(r) {
+  placeInput.value = r.label;
+  $('#lat').value = r.lat.toFixed(4);
+  $('#lon').value = r.lon.toFixed(4);
+  $('#tz').value = r.tz || guessZone(r.lat, r.lon) || '';
+  $('#offset').value = '';
+  results.hidden = true;
+  placeInput.dataset.chosen = r.label;
+  updateTzHint();
+}
 placeInput.addEventListener('input', () => {
   clearTimeout(searchTimer);
+  placeInput.dataset.chosen = '';
   searchTimer = setTimeout(async () => {
     const list = await searchPlaces(placeInput.value);
+    lastResults = list;
     results.innerHTML = list.map((r, i) => `<li data-i="${i}">${esc(r.label)} <small>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}${r.tz ? ' · ' + esc(r.tz) : ''}</small></li>`).join('');
     results.hidden = !list.length;
     results.onclick = (e) => {
       const li = e.target.closest('li'); if (!li) return;
-      const r = list[+li.dataset.i];
-      placeInput.value = r.label;
-      $('#lat').value = r.lat.toFixed(4);
-      $('#lon').value = r.lon.toFixed(4);
-      $('#tz').value = r.tz || guessZone(r.lat, r.lon) || '';
-      results.hidden = true;
-      updateTzHint();
+      choosePlace(list[+li.dataset.i]);
     };
   }, 300);
 });
@@ -52,13 +59,14 @@ function readInput() {
   const [hour, minute, second = 0] = f.time.value.split(':').map(Number);
   const wall = { year, month, day, hour, minute, second };
   const lat = parseFloat(f.lat.value), lon = parseFloat(f.lon.value);
+  if (isNaN(lat) || isNaN(lon)) throw new Error('Please pick your place of birth from the list.');
   let tz = f.tz.value.trim();
   const manual = f.offset.value.trim() ? parseOffset(f.offset.value) : null;
   let utc, offsetMinutes;
   if (manual !== null) { utc = fixedOffsetToUtc(wall, manual); offsetMinutes = manual; }
   else {
     if (!tz) tz = guessZone(lat, lon);
-    if (!tz) throw new Error('Please choose a place from the list or enter a time zone / UTC offset.');
+    if (!tz) { $('#advanced').open = true; throw new Error('Please choose a place from the list, or enter a time zone or UTC offset under Advanced settings.'); }
     ({ utc, offsetMinutes } = localToUtc(wall, tz));
   }
   return { name: f.name.value.trim(), gender: f.gender.value, node: f.node.value, wall, lat, lon, tz, place: f.place.value.trim(), birthUtc: utc, offsetMinutes, localTime: `${f.date.value} ${f.time.value}` };
@@ -94,21 +102,20 @@ function renderSaved() {
     fillForm(list[+b.dataset.i]); form.requestSubmit();
   };
 }
-function fillForm(x) { for (const [k, v] of Object.entries(x)) if (form.elements[k]) form.elements[k].value = v ?? ''; updateTzHint(); }
+function fillForm(x) { for (const [k, v] of Object.entries(x)) if (form.elements[k]) form.elements[k].value = v ?? ''; placeInput.dataset.chosen = x.lat ? x.place : ''; updateTzHint(); }
 function formValues() { return Object.fromEntries(['name', 'gender', 'date', 'time', 'place', 'lat', 'lon', 'tz', 'offset', 'node'].map((k) => [k, form.elements[k].value])); }
 
-const SAMPLES = {
-  gandhi: { name: 'Mahatma Gandhi', gender: 'Male', date: '1869-10-02', time: '07:11:00', place: 'Porbandar, Gujarat, India', lat: '21.6417', lon: '69.6293', tz: '', offset: '+04:38' },
-  amitabh: { name: 'Amitabh Bachchan', gender: 'Male', date: '1942-10-11', time: '16:00:00', place: 'Prayagraj (Allahabad), Uttar Pradesh, India', lat: '25.4358', lon: '81.8463', tz: 'Asia/Kolkata', offset: '+05:30' },
-  sachin: { name: 'Sachin Tendulkar', gender: 'Male', date: '1973-04-24', time: '14:25:00', place: 'Mumbai, Maharashtra, India', lat: '18.9667', lon: '72.8333', tz: 'Asia/Kolkata', offset: '' },
-  srk: { name: 'Shah Rukh Khan', gender: 'Male', date: '1965-11-02', time: '02:30:00', place: 'New Delhi, Delhi, India', lat: '28.6667', lon: '77.2167', tz: 'Asia/Kolkata', offset: '' },
-  ambani: { name: 'Mukesh Ambani', gender: 'Male', date: '1957-04-19', time: '19:53:00', place: 'Aden, Yemen', lat: '12.8000', lon: '45.0000', tz: 'Asia/Aden', offset: '+03:00' },
-};
-$('#sample').addEventListener('change', (e) => { if (SAMPLES[e.target.value]) { fillForm(SAMPLES[e.target.value]); form.requestSubmit(); } e.target.value = ''; });
 
-form.addEventListener('submit', (e) => {
+
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
+    // If a place was typed but not picked from the list, use the best match.
+    if (!placeInput.dataset.chosen && (!form.elements.lat.value || !form.elements.lon.value)) {
+      const list = lastResults.length ? lastResults : await searchPlaces(placeInput.value);
+      if (!list.length) { $('#advanced').open = true; throw new Error('Could not find this place. Try a nearby town, or enter latitude and longitude under Advanced settings.'); }
+      choosePlace(list[0]);
+    }
     const inp = readInput();
     setNodeMode(inp.node);
     const k = buildKundli(inp);

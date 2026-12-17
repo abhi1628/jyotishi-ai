@@ -45,7 +45,7 @@ Enter name, date, time and place of birth, and get an astronomically precise sid
 | **Vimshottari dasha** | Mahadashas and Antardashas with dates; the current period is highlighted |
 | **Divisional charts** | D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D30 and D60, in a table and as charts |
 
-Charts are saved on your device, the URL can be shared, and the whole report can be printed or saved as a PDF.
+Type the place of birth and pick it from the list: coordinates and the historical time zone are filled in automatically (an Advanced section allows manual correction). Charts are saved on your device, the URL can be shared, and the whole report can be printed or saved as a PDF.
 
 ## Accuracy
 
@@ -123,10 +123,10 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 
 - **Zodiac:** sidereal, Lahiri (Chitrapaksha) ayanamsa.
 - **Houses:** whole-sign from the Lagna (Parashari).
-- **Rahu and Ketu:** mean node by default, which matches AstroSage and most panchangs. The true node can be selected in the form.
+- **Rahu and Ketu:** mean node by default, which matches AstroSage and most panchangs. The true node can be selected under Advanced settings.
 - **Dasha:** Vimshottari with years of 365.2425 days, starting from the Moon's nakshatra balance.
 - **Vedic weekday:** counted from sunrise to sunrise.
-- **Birth time:** if India's war time (1942–45) applies and your recorded time was in plain IST, enter `+05:30` in the UTC offset box.
+- **Birth time:** if India's war time (1942–45) applies and your recorded time was in plain IST, enter `+05:30` as the UTC offset under Advanced settings.
 
 ## Privacy
 

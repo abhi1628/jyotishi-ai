@@ -37,26 +37,23 @@
           <input name="place" id="place" required placeholder="Start typing a city, e.g. Varanasi">
           <ul id="place-results" class="dropdown" hidden></ul>
         </label>
-        <div class="grid small">
-          <label>Latitude<input name="lat" id="lat" type="number" step="0.0001" required></label>
-          <label>Longitude<input name="lon" id="lon" type="number" step="0.0001" required></label>
-          <label>Time zone<input name="tz" id="tz" placeholder="e.g. Asia/Kolkata"></label>
-          <label>UTC offset override<input name="offset" id="offset" placeholder="auto (e.g. +05:30)"></label>
-          <label>Rahu / Ketu
-            <select name="node"><option value="mean">Mean node (AstroSage, most panchangs)</option><option value="true">True node</option></select>
+        <p class="hint" id="tz-hint">Type your birth town and pick it from the list. Coordinates and the historical time zone (including India's 1942–45 war time) are filled in automatically.</p>
+        <details class="advanced" id="advanced">
+          <summary>Advanced settings <span class="hint">(auto-filled, change only if needed)</span></summary>
+          <div class="grid small">
+            <label>Latitude<input name="lat" id="lat" type="number" step="0.0001"></label>
+            <label>Longitude<input name="lon" id="lon" type="number" step="0.0001"></label>
+            <label>Time zone<input name="tz" id="tz" placeholder="e.g. Asia/Kolkata"></label>
+            <label>UTC offset override<input name="offset" id="offset" placeholder="leave empty for automatic"></label>
+          </div>
+          <p class="hint">Use these if your village is not in the list (copy coordinates from Google Maps), or if your birth time was recorded in a different time standard. Example: for a 1942–45 Indian birth noted in normal IST, type +05:30 as the UTC offset.</p>
+          <label class="node">Rahu / Ketu calculation
+            <select name="node"><option value="mean">Mean node (default, used by AstroSage and most panchangs)</option><option value="true">True node (actual, slightly wobbling position)</option></select>
           </label>
-        </div>
-        <p class="hint" id="tz-hint">Pick a place from the list; the historical time zone (including India's 1942-45 war time) is applied automatically.</p>
+          <p class="hint">Rahu and Ketu are not physical planets but the two points where the Moon's path crosses the Sun's path. The <b>mean</b> node is a smoothed average and is the traditional choice in Indian astrology; the <b>true</b> node is the exact position at that moment. They differ by up to about 1.5°, which only matters when Rahu or Ketu is near the edge of a sign or nakshatra.</p>
+        </details>
         <div class="actions">
           <button type="submit" class="primary">Generate Kundli</button>
-          <select id="sample" aria-label="Try a sample chart">
-            <option value="">Try a famous chart…</option>
-            <option value="gandhi">Mahatma Gandhi</option>
-            <option value="amitabh">Amitabh Bachchan</option>
-            <option value="sachin">Sachin Tendulkar</option>
-            <option value="srk">Shah Rukh Khan</option>
-            <option value="ambani">Mukesh Ambani</option>
-          </select>
         </div>
       </form>
       <div id="saved" class="saved"></div>
@@ -68,6 +65,7 @@
   <footer class="site">
     <div class="wrap">
       <p>Positions from <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>, tested to agree with Swiss Ephemeris within about 10 arc-seconds (1900–2050). Lahiri (Chitrapaksha) ayanamsa, mean or true Rahu/Ketu, whole-sign houses (Parashari). Geocoding by Open-Meteo / OpenStreetMap. No birth data leaves your browser; only the place name you type is sent to the geocoder. <a href="https://github.com/abhi1628/jyotishi-ai">Source on GitHub</a>.</p>
+      <p class="copy">© 2026 Abhishek Singh. All rights reserved. Released under the <a href="https://github.com/abhi1628/jyotishi-ai/blob/main/LICENSE">MIT License</a>.</p>
       <p>Astrology is a traditional system of interpretation, not a science. Use this for reflection; consult a qualified astrologer before wearing gemstones or making major decisions.</p>
     </div>
   </footer>

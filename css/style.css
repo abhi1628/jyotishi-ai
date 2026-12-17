@@ -170,3 +170,9 @@ table.vargas td, table.vargas th { text-align: center; padding: 5px 4px; }
   body { background: #fff; color: #000; }
   .area { break-inside: avoid; }
 }
+.advanced { margin: 4px 0 12px; border: 1px dashed var(--line); border-radius: 12px; padding: 8px 14px; }
+.advanced[open] { background: var(--soft); }
+.advanced summary { font-size: .9rem; }
+.advanced .grid { margin-top: 10px; }
+.advanced label.node { max-width: 460px; }
+.copy { color: var(--ink); font-weight: 600; }
