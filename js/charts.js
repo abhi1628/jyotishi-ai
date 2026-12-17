@@ -1,5 +1,8 @@
 // SVG renderers for North Indian (diamond) and South Indian (square) charts.
-import { SIGN_SHORT, SIGNS, PLANET_ABBR } from './data.js';
+import { SIGN_SHORT, PLANET_ABBR } from './data.js';
+import { L, sn, SIGN_HI } from './i18n.js';
+
+const ABBR_HI = { Sun: 'सू', Moon: 'चं', Mars: 'मं', Mercury: 'बु', Jupiter: 'गु', Venus: 'शु', Saturn: 'श', Rahu: 'रा', Ketu: 'के' };
 
 const S = 400;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,7 +43,7 @@ export function southIndian(items, lagnaSign, title = '') {
     const [c, r] = POS[s];
     const x = c * cell, y = r * cell;
     svg += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${cell - 1}" height="${cell - 1}" class="cell${s === lagnaSign ? ' lagna' : ''}"/>`;
-    svg += `<text x="${x + 5}" y="${y + 14}" class="signname">${SIGN_SHORT[s]}</text>`;
+    svg += `<text x="${x + 5}" y="${y + 14}" class="signname">${L(SIGN_SHORT[s], SIGN_HI[s])}</text>`;
     if (s === lagnaSign) svg += `<line x1="${x}" y1="${y + 22}" x2="${x + 22}" y2="${y}" class="lagnamark"/>`;
     const list = items[s] || [];
     list.forEach((it, i) => {
@@ -49,7 +52,7 @@ export function southIndian(items, lagnaSign, title = '') {
     });
   }
   svg += `<text x="${S / 2}" y="${S / 2 - 6}" class="ctitle">${esc(title)}</text>`;
-  svg += `<text x="${S / 2}" y="${S / 2 + 14}" class="csub">Lagna: ${SIGNS[lagnaSign]}</text>`;
+  svg += `<text x="${S / 2}" y="${S / 2 + 14}" class="csub">${L('Lagna', 'लग्न')}: ${sn(lagnaSign)}</text>`;
   return svg + '</svg>';
 }
 
@@ -57,9 +60,9 @@ export function southIndian(items, lagnaSign, title = '') {
 export function chartItems(k, varga = 'D1', { degrees = false } = {}) {
   const items = {};
   const push = (sign, label, cls) => { (items[sign] = items[sign] || []).push({ label, cls }); };
-  push(k.lagna.vargas[varga], 'Asc', 'asc');
+  push(k.lagna.vargas[varga], L('Asc', 'लग्न'), 'asc');
   for (const [p, P] of Object.entries(k.planets)) {
-    let label = PLANET_ABBR[p];
+    let label = L(PLANET_ABBR[p], ABBR_HI[p]);
     if (degrees && varga === 'D1') label += Math.floor(P.deg);
     if (P.retro && p !== 'Rahu' && p !== 'Ketu') label += '℞';
     push(P.vargas[varga], label, p.toLowerCase());

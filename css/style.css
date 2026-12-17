@@ -176,3 +176,25 @@ table.vargas td, table.vargas th { text-align: center; padding: 5px 4px; }
 .advanced .grid { margin-top: 10px; }
 .advanced label.node { max-width: 460px; }
 .copy { color: var(--ink); font-weight: 600; }
+
+/* ---------- Language toggle and plain-language explanations */
+.lang { position: absolute; right: 16px; top: 0; z-index: 2; font: 600 .95rem/1 inherit; padding: 8px 16px; border-radius: 99px; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.45); backdrop-filter: blur(4px); }
+.lang:hover { background: rgba(255,255,255,.26); }
+.explain { background: var(--soft); border-left: 4px solid var(--accent2); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; }
+.explain b:first-child { color: var(--accent2); font-size: .92rem; }
+.explain p { margin: 4px 0 0; font-size: .95rem; }
+.explain-inline { background: var(--soft); border-radius: 8px; padding: 8px 12px; font-size: .92rem; }
+ul.factors li, ul.yogas li { margin-bottom: 8px; }
+.why { display: block; color: var(--muted); font-size: .86rem; margin-top: 2px; }
+details.whatwhy { background: var(--soft); border-radius: 10px; padding: 6px 12px; margin: 6px 0 10px; }
+details.whatwhy summary { color: var(--accent2); font-weight: 600; }
+details.whatwhy p { margin: 6px 0 4px; font-size: .95rem; }
+figcaption { font-size: .88rem; text-align: left; line-height: 1.5; }
+p.now { background: linear-gradient(135deg, rgba(109,40,217,.08), rgba(247,103,7,.08)); border-radius: 10px; padding: 10px 14px; }
+dl.glossary { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 8px 16px; margin: 0; }
+dl.glossary dt { font-weight: 700; color: var(--accent2); }
+dl.glossary dd { margin: 0; }
+@media (max-width: 640px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dd { margin-bottom: 8px; } .lang { top: -16px; } }
+html[lang="hi"] body { font-family: system-ui, "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif; }
+@media print { .explain, details.whatwhy { break-inside: avoid; } }

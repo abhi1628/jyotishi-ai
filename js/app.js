@@ -1,15 +1,17 @@
 import { buildKundli, currentDasha, VARGAS } from './kundli.js';
-import { fullAnalysis, ord } from './analysis.js';
+import { fullAnalysis, karaka, topics, phaseName } from './analysis.js';
 import { deepReading } from './reading.js';
 import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
 import { northIndian, southIndian, chartItems } from './charts.js';
-import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, PLANET_KARAKA } from './data.js';
+import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
+import { MAHADASHA_TEXT_HI } from './data-hi.js';
+import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, list, tv, fmtDate } from './i18n.js';
+import { section, chartText, vargaText, doshaText, yogaText, glossary, houseShort } from './explain.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dms = (deg) => { const d = Math.floor(deg), mf = (deg - d) * 60, m = Math.floor(mf), s = Math.round((mf - m) * 60); return `${d}°${String(m).padStart(2, '0')}'${String(s === 60 ? 59 : s).padStart(2, '0')}"`; };
-const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 const STORE = 'jyotishi-ai.saved';
 let chartStyle = localStorage.getItem('jyotishi-ai.style') || 'north';
 let current = null;
@@ -59,21 +61,21 @@ function readInput() {
   const [hour, minute, second = 0] = f.time.value.split(':').map(Number);
   const wall = { year, month, day, hour, minute, second };
   const lat = parseFloat(f.lat.value), lon = parseFloat(f.lon.value);
-  if (isNaN(lat) || isNaN(lon)) throw new Error('Please pick your place of birth from the list.');
+  if (isNaN(lat) || isNaN(lon)) throw new Error(L('Please pick your place of birth from the list.', 'कृपया सूची से अपना जन्म स्थान चुनें।'));
   let tz = f.tz.value.trim();
   const manual = f.offset.value.trim() ? parseOffset(f.offset.value) : null;
   let utc, offsetMinutes;
   if (manual !== null) { utc = fixedOffsetToUtc(wall, manual); offsetMinutes = manual; }
   else {
     if (!tz) tz = guessZone(lat, lon);
-    if (!tz) { $('#advanced').open = true; throw new Error('Please choose a place from the list, or enter a time zone or UTC offset under Advanced settings.'); }
+    if (!tz) { $('#advanced').open = true; throw new Error(L('Please choose a place from the list, or enter a time zone or UTC offset under Advanced settings.', 'कृपया सूची से स्थान चुनें, या उन्नत सेटिंग में समय-क्षेत्र या UTC अंतर भरें।')); }
     ({ utc, offsetMinutes } = localToUtc(wall, tz));
   }
   return { name: f.name.value.trim(), gender: f.gender.value, node: f.node.value, wall, lat, lon, tz, place: f.place.value.trim(), birthUtc: utc, offsetMinutes, localTime: `${f.date.value} ${f.time.value}` };
 }
 
 function warTime(inp) {
-  if (/Kolkata|Calcutta/.test(inp.tz || '') && inp.offsetMinutes === 390) return 'India was on War Time (IST + 1 hour) on this date, so the clock time is converted using UTC+06:30. If the recorded time was in normal IST, type +05:30 in the UTC offset box.';
+  if (/Kolkata|Calcutta/.test(inp.tz || '') && inp.offsetMinutes === 390) return L('India was on War Time (IST + 1 hour) on this date, so the clock time is converted using UTC+06:30. If the recorded time was in normal IST, type +05:30 in the UTC offset box.', 'इस तिथि पर भारत में युद्धकालीन समय (IST + 1 घंटा) लागू था, इसलिए समय UTC+06:30 से बदला गया है। यदि जन्म समय सामान्य IST में लिखा गया था, तो UTC अंतर में +05:30 लिखें।');
   return '';
 }
 
@@ -81,9 +83,34 @@ function updateTzHint() {
   try {
     const inp = readInput();
     if (isNaN(inp.birthUtc)) return;
-    $('#tz-hint').innerHTML = `Local time ${esc(inp.localTime)} at ${formatOffset(inp.offsetMinutes)} = ${inp.birthUtc.toISOString().replace('T', ' ').slice(0, 19)} UTC.` + (warTime(inp) ? ` <b class="warn">${warTime(inp)}</b>` : '');
+    $('#tz-hint').innerHTML = L(`Local time ${esc(inp.localTime)} at ${formatOffset(inp.offsetMinutes)} = ${inp.birthUtc.toISOString().replace('T', ' ').slice(0, 19)} UTC.`, `स्थानीय समय ${esc(inp.localTime)} (${formatOffset(inp.offsetMinutes)}) = ${inp.birthUtc.toISOString().replace('T', ' ').slice(0, 19)} UTC।`) + (warTime(inp) ? ` <b class="warn">${warTime(inp)}</b>` : '');
   } catch (e) { /* incomplete */ }
 }
+
+// Build the kundli and the (language-dependent) reading.
+function compute(inp) {
+  setNodeMode(inp.node);
+  const k = buildKundli(inp);
+  k.input.gender = inp.gender;
+  k.input.node = inp.node;
+  k.input.warTime = warTime(inp);
+  const a = fullAnalysis(k);
+  const d = deepReading(k, a);
+  current = { k, a, d, inp };
+}
+
+// ---------------- Language
+function applyLang() {
+  applyStatic();
+  document.title = L('Jyotishi AI · Vedic Kundli & Analysis', 'ज्योतिषी AI · वैदिक कुंडली और विश्लेषण');
+  renderSaved();
+  updateTzHint();
+}
+$('#lang-toggle').addEventListener('click', () => {
+  setLang(isHi() ? 'en' : 'hi');
+  applyLang();
+  if (current) { compute(current.inp); render(); }
+});
 
 // ---------------- Saved charts
 function loadSaved() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
@@ -95,7 +122,7 @@ function saveChart(f) {
 }
 function renderSaved() {
   const list = loadSaved();
-  $('#saved').innerHTML = list.length ? `<h3>Saved on this device</h3>` + list.map((x, i) => `<button class="chip" data-i="${i}">${esc(x.name)} · ${esc(x.date)}</button>`).join('') + ` <button class="chip ghost" id="clear-saved">Clear</button>` : '';
+  $('#saved').innerHTML = list.length ? `<h3>${t('saved')}</h3>` + list.map((x, i) => `<button class="chip" data-i="${i}">${esc(x.name)} · ${esc(x.date)}</button>`).join('') + ` <button class="chip ghost" id="clear-saved">${t('clear')}</button>` : '';
   $('#saved').onclick = (e) => {
     if (e.target.id === 'clear-saved') { localStorage.removeItem(STORE); renderSaved(); return; }
     const b = e.target.closest('[data-i]'); if (!b) return;
@@ -113,18 +140,11 @@ form.addEventListener('submit', async (e) => {
     // If a place was typed but not picked from the list, use the best match.
     if (!placeInput.dataset.chosen && (!form.elements.lat.value || !form.elements.lon.value)) {
       const list = lastResults.length ? lastResults : await searchPlaces(placeInput.value);
-      if (!list.length) { $('#advanced').open = true; throw new Error('Could not find this place. Try a nearby town, or enter latitude and longitude under Advanced settings.'); }
+      if (!list.length) { $('#advanced').open = true; throw new Error(L('Could not find this place. Try a nearby town, or enter latitude and longitude under Advanced settings.', 'यह स्थान नहीं मिला। पास का कोई शहर आज़माएँ, या उन्नत सेटिंग में अक्षांश-देशांतर भरें।')); }
       choosePlace(list[0]);
     }
     const inp = readInput();
-    setNodeMode(inp.node);
-    const k = buildKundli(inp);
-    k.input.gender = inp.gender;
-    k.input.node = inp.node;
-    k.input.warTime = warTime(inp);
-    const a = fullAnalysis(k);
-    const d = deepReading(k, a);
-    current = { k, a, d };
+    compute(inp);
     saveChart(formValues());
     history.replaceState(null, '', '#' + new URLSearchParams(formValues()).toString());
     render();
@@ -137,8 +157,14 @@ form.addEventListener('submit', async (e) => {
 
 // ---------------- Rendering
 const P_ORDER = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
-const badge = (label) => `<span class="badge ${label.toLowerCase().replace(/[^a-z]+/g, '-')}">${esc(label)}</span>`;
+// The CSS class comes from the English label; the text is translated.
+const badge = (label) => `<span class="badge ${String(label).toLowerCase().replace(/[^a-z]+/g, '-')}">${esc(tv(label))}</span>`;
 const bar = (score) => `<span class="bar"><span style="width:${score}%" class="${score >= 65 ? 'hi' : score >= 45 ? 'mid' : 'lo'}"></span></span><span class="num">${score}</span>`;
+const explain = (html, title = L('What does this mean?', 'इसका क्या अर्थ है?')) => html ? `<div class="explain"><b>ℹ️ ${title}</b><p>${html}</p></div>` : '';
+const factor = (x) => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li>${esc(x.t)}${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}</li>`;
+const TITHI_HI = ['प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पंचमी', 'षष्ठी', 'सप्तमी', 'अष्टमी', 'नवमी', 'दशमी', 'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी'];
+const VARA_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+const mdText = (p) => L(MAHADASHA_TEXT[p], MAHADASHA_TEXT_HI[p]);
 
 function chartSvg(k, varga, title) {
   const { items, lagnaSign } = chartItems(k, varga, { degrees: varga === 'D1' });
@@ -151,15 +177,16 @@ function render() {
   el.hidden = false;
   const cd = currentDasha(k.dasha);
   const sections = [
-    ['overview', 'Overview'], ['charts', 'Charts'], ['king', 'The King'], ['life', 'Life areas'], ['planets', 'Planets'], ['effects', 'Planet effects'],
-    ['relations', 'Conjunctions & aspects'], ['houses', 'Houses'], ['doshas', 'Doshas & curses'], ['yogas', 'Yogas'], ['karma', 'Past-life karma'],
-    ['remedies', 'Strength & remedies'], ['dasha', 'Dasha'], ['vargas', 'Divisional charts'],
+    ['overview', L('Overview', 'सार')], ['charts', L('Charts', 'कुंडली')], ['king', L('The King', 'राजा')], ['life', L('Life areas', 'जीवन-क्षेत्र')],
+    ['planets', L('Planets', 'ग्रह')], ['effects', L('Planet effects', 'ग्रह-फल')], ['relations', L('Conjunctions & aspects', 'युति और दृष्टि')], ['houses', L('Houses', 'भाव')],
+    ['doshas', L('Doshas & curses', 'दोष और शाप')], ['yogas', L('Yogas', 'योग')], ['karma', L('Past-life karma', 'पूर्वजन्म कर्म')],
+    ['remedies', L('Strength & remedies', 'बल और उपाय')], ['dasha', L('Dasha', 'दशा')], ['vargas', L('Divisional charts', 'वर्ग कुंडली')], ['glossary', L('Glossary', 'शब्दकोश')],
   ];
   el.innerHTML = `
-    <nav class="toc">${sections.map(([id, t]) => `<a href="#sec-${id}">${t}</a>`).join('')}
+    <nav class="toc">${sections.map(([id, tt]) => `<a href="#sec-${id}">${tt}</a>`).join('')}
       <span class="spacer"></span>
-      <button id="toggle-style">${chartStyle === 'north' ? 'South Indian style' : 'North Indian style'}</button>
-      <button id="print">Print / PDF</button>
+      <button id="toggle-style">${chartStyle === 'north' ? L('South Indian style', 'दक्षिण भारतीय शैली') : L('North Indian style', 'उत्तर भारतीय शैली')}</button>
+      <button id="print">${L('Print / PDF', 'प्रिंट / PDF')}</button>
     </nav>
     ${overview(k, a, cd, current.d)}
     ${charts(k)}
@@ -175,57 +202,67 @@ function render() {
     ${remedySec(k, a)}
     ${dashaSec(k, cd)}
     ${vargaSec(k)}
+    ${glossarySec()}
   `;
   $('#toggle-style').onclick = () => { chartStyle = chartStyle === 'north' ? 'south' : 'north'; localStorage.setItem('jyotishi-ai.style', chartStyle); render(); };
   $('#print').onclick = () => { el.querySelectorAll('details').forEach((x) => { x.open = true; }); window.print(); };
-  $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); };
+  $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); $('#varga-explain').innerHTML = vargaText(e.target.value); };
   el.querySelectorAll('.dasha-row').forEach((r) => r.addEventListener('click', () => r.nextElementSibling.classList.toggle('open')));
 }
 
 function overview(k, a, cd, d) {
   const i = k.input;
-  const L = k.lagna, M = k.planets.Moon, Sn = k.planets.Sun;
-  const present = a.doshas.filter((d) => d.present);
+  const Lg = k.lagna, M = k.planets.Moon, Sn = k.planets.Sun;
+  const present = a.doshas.filter((x) => x.present);
   const weak = P_ORDER.filter((p) => a.strength[p].label === 'Weak');
   const strong = P_ORDER.filter((p) => a.strength[p].label === 'Strong');
+  const pc = k.panchang;
+  const tithi = isHi() ? `${pc.paksha === 'Shukla' ? 'शुक्ल' : 'कृष्ण'} ${pc.tithiIndex % 15 === 14 ? (pc.paksha === 'Shukla' ? 'पूर्णिमा' : 'अमावस्या') : TITHI_HI[pc.tithiIndex % 15]}` : pc.tithi;
+  const vara = isHi() ? VARA_HI[VARA_LORD.indexOf(pc.varaLord)] : pc.vara;
+  const nak = k.janmaNakshatra;
+  const lord = SIGN_LORD[Lg.sign];
   return `<section id="sec-overview" class="card">
-    <h2><span class="ic">🪔</span>${esc(i.name)} · Janma Kundli</h2>
+    <h2><span class="ic">🪔</span>${esc(i.name)} · ${L('Janma Kundli', 'जन्म कुंडली')}</h2>
+    ${explain(section('overview'))}
     <div class="facts">
-      <div><b>Born</b>${esc(i.localTime)} (${formatOffset(i.offsetMinutes)})${i.tz ? ` · ${esc(i.tz)}` : ''}</div>
-      <div><b>Place</b>${esc(i.place)} (${i.lat.toFixed(3)}, ${i.lon.toFixed(3)})</div>
-      <div><b>Lagna (Ascendant)</b>${SIGNS[L.sign]} / ${RASHI[L.sign]} ${dms(L.deg)} · ${L.nakshatra.name} ${L.nakshatra.pada}</div>
-      <div><b>Rashi (Moon sign)</b>${SIGNS[M.sign]} / ${RASHI[M.sign]}</div>
-      <div><b>Janma Nakshatra</b>${k.janmaNakshatra.name} pada ${k.janmaNakshatra.pada} (lord ${k.janmaNakshatra.lord}, deity ${k.janmaNakshatra.deity})</div>
-      <div><b>Gana / Nadi</b>${k.janmaNakshatra.gana} / ${k.janmaNakshatra.nadi}</div>
-      <div><b>Sun sign (sidereal)</b>${SIGNS[Sn.sign]}</div>
-      <div><b>Tithi</b>${k.panchang.tithi}</div>
-      <div><b>Vara (Vedic weekday)</b>${k.panchang.vara}</div>
-      <div><b>Yoga / Karana</b>${k.panchang.yoga} / ${k.panchang.karana}</div>
-      <div><b>Ayanamsa (Lahiri)</b>${dms(k.ayanamsa)}</div>
-      <div><b>Current dasha</b>${cd.map((x) => x.lord).join(' › ') || '—'}</div>
+      <div><b>${L('Born', 'जन्म')}</b>${esc(i.localTime)} (${formatOffset(i.offsetMinutes)})${i.tz ? ` · ${esc(i.tz)}` : ''}</div>
+      <div><b>${L('Place', 'स्थान')}</b>${esc(i.place)} (${i.lat.toFixed(3)}, ${i.lon.toFixed(3)})</div>
+      <div><b>${L('Lagna (Ascendant)', 'लग्न')}</b>${L(`${SIGNS[Lg.sign]} / ${RASHI[Lg.sign]}`, sn(Lg.sign))} ${dms(Lg.deg)} · ${nk(Lg.nakshatra.name)} ${Lg.nakshatra.pada}</div>
+      <div><b>${L('Rashi (Moon sign)', 'राशि (चंद्र राशि)')}</b>${L(`${SIGNS[M.sign]} / ${RASHI[M.sign]}`, sn(M.sign))}</div>
+      <div><b>${L('Janma Nakshatra', 'जन्म नक्षत्र')}</b>${nk(nak.name)} ${L('pada', 'चरण')} ${nak.pada} (${L('lord', 'स्वामी')} ${pn(nak.lord)}, ${L('deity', 'देवता')} ${nak.deity})</div>
+      <div><b>${L('Gana / Nadi', 'गण / नाड़ी')}</b>${nak.gana} / ${nak.nadi}</div>
+      <div><b>${L('Sun sign (sidereal)', 'सूर्य राशि (निरयन)')}</b>${sn(Sn.sign)}</div>
+      <div><b>${L('Tithi', 'तिथि')}</b>${tithi}</div>
+      <div><b>${L('Vara (Vedic weekday)', 'वार')}</b>${vara}</div>
+      <div><b>${L('Yoga / Karana', 'योग / करण')}</b>${pc.yoga} / ${pc.karana}</div>
+      <div><b>${L('Ayanamsa (Lahiri)', 'अयनांश (लाहिड़ी)')}</b>${dms(k.ayanamsa)}</div>
+      <div><b>${L('Current dasha', 'वर्तमान दशा')}</b>${cd.map((x) => pn(x.lord)).join(' › ') || '—'}</div>
     </div>
-    <div class="insights"><h3>✨ Key insights</h3><ul>${d.insights.map((x) => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="insights"><h3>✨ ${L('Key insights', 'मुख्य बातें')}</h3><ul>${d.insights.map((x) => `<li>${x}</li>`).join('')}</ul></div>
     <div class="summary">
-      <p><b>In short:</b> ${SIGNS[L.sign]} ascendant ruled by ${SIGN_LORD[L.sign]} (${a.strength[SIGN_LORD[L.sign]].label.toLowerCase()}), Moon in ${SIGNS[M.sign]} in the ${ord(M.house)} house.
-      ${strong.length ? `Strong planets: <b>${strong.join(', ')}</b>. ` : ''}${weak.length ? `Planets needing support: <b>${weak.join(', ')}</b>. ` : ''}
-      ${a.lucky.yogakaraka ? `${a.lucky.yogakaraka} is your Yogakaraka (best planet for this ascendant). ` : ''}
-      Doshas found: ${present.length ? present.map((d) => `<b>${esc(d.name)}</b>${d.severity ? ` (${esc(d.severity)})` : ''}`).join(', ') : 'none significant'}.
-      Yogas: ${a.yogas.filter((y) => y.good).length} favourable combinations detected.</p>
+      <p><b>${L('In short:', 'संक्षेप में:')}</b> ${L(`${SIGNS[Lg.sign]} ascendant ruled by ${lord} (${a.strength[lord].label.toLowerCase()}), Moon in ${SIGNS[M.sign]} in the ${ord(M.house)} house.`, `${sn(Lg.sign)} लग्न, जिसके स्वामी ${pn(lord)} (${tv(a.strength[lord].label)}) हैं; चंद्रमा ${sn(M.sign)} में ${house(M.house)} में।`)}
+      ${strong.length ? `${L('Strong planets', 'बलवान ग्रह')}: <b>${list(strong.map(pn))}</b>. ` : ''}${weak.length ? `${L('Planets needing support', 'सहारे की ज़रूरत वाले ग्रह')}: <b>${list(weak.map(pn))}</b>. ` : ''}
+      ${a.lucky.yogakaraka ? L(`${a.lucky.yogakaraka} is your Yogakaraka (best planet for this ascendant). `, `${pn(a.lucky.yogakaraka)} आपके योगकारक (इस लग्न के लिए सबसे शुभ ग्रह) हैं। `) : ''}
+      ${L('Doshas found', 'पाए गए दोष')}: ${present.length ? present.map((x) => `<b>${esc(x.name)}</b>${x.severity ? ` (${esc(tv(x.severity))})` : ''}`).join(', ') : L('none significant', 'कोई महत्वपूर्ण नहीं')}.
+      ${L(`Yogas: ${a.yogas.filter((y) => y.good).length} favourable combinations detected.`, `योग: ${a.yogas.filter((y) => y.good).length} शुभ योग मिले।`)}</p>
       ${k.input.warTime ? `<p class="warn">${esc(k.input.warTime)}</p>` : ''}
-      <p><b>Favourable:</b> day ${a.lucky.day}, deity ${a.lucky.deity}; supportive gemstones for this ascendant: ${a.lucky.gems.join(', ')} (only after expert advice).</p>
+      <p><b>${L('Favourable:', 'अनुकूल:')}</b> ${L('day', 'दिन')} ${a.lucky.day}, ${L('deity', 'देवता')} ${a.lucky.deity}; ${L('supportive gemstones for this ascendant', 'इस लग्न के लिए सहायक रत्न')}: ${a.lucky.gems.join(', ')} ${L('(only after expert advice)', '(केवल विशेषज्ञ की सलाह के बाद)')}.</p>
     </div>
   </section>`;
 }
 
 function charts(k) {
   return `<section id="sec-charts" class="card">
-    <h2><span class="ic">🔯</span>Birth charts</h2>
+    <h2><span class="ic">🔯</span>${L('Birth charts', 'जन्म कुंडली')}</h2>
+    ${explain(section('charts'))}
     <div class="charts">
-      <figure>${chartSvg(k, 'D1', 'Rashi D1')}<figcaption>Rashi (D1): the physical life</figcaption></figure>
-      <figure>${chartSvg(k, 'D9', 'Navamsa D9')}<figcaption>Navamsa (D9): marriage, dharma, inner strength</figcaption></figure>
-      <figure>${chartSvg(moonChart(k), 'D1', 'Chandra')}<figcaption>Chandra Kundli: chart from the Moon</figcaption></figure>
+      <figure>${chartSvg(k, 'D1', L('Rashi D1', 'लग्न D1'))}<figcaption>${chartText('D1')}</figcaption></figure>
+      <figure>${chartSvg(k, 'D9', L('Navamsa D9', 'नवांश D9'))}<figcaption>${chartText('D9')}</figcaption></figure>
+      <figure>${chartSvg(moonChart(k), 'D1', L('Chandra', 'चंद्र'))}<figcaption>${chartText('Moon')}</figcaption></figure>
     </div>
-    <p class="hint">${chartStyle === 'north' ? 'North Indian style: houses are fixed, numbers show the sign (1 = Aries).' : 'South Indian style: signs are fixed, the diagonal mark shows Lagna.'} ℞ = retrograde.</p>
+    <p class="hint">${chartStyle === 'north'
+      ? L('How to read (North Indian style): the top centre diamond is the 1st house (Lagna); houses run anti-clockwise. The small number in each house is the sign (1 = Aries, 2 = Taurus ... 12 = Pisces). Planet abbreviations: Su Sun, Mo Moon, Ma Mars, Me Mercury, Ju Jupiter, Ve Venus, Sa Saturn, Ra Rahu, Ke Ketu; the number after it is its degree.', 'कैसे पढ़ें (उत्तर भारतीय शैली): ऊपर बीच का हीरा पहला भाव (लग्न) है; भाव उल्टी घड़ी की दिशा में चलते हैं। हर भाव में छोटी संख्या राशि है (1 = मेष, 2 = वृषभ ... 12 = मीन)। ग्रह: सू सूर्य, चं चंद्र, मं मंगल, बु बुध, गु गुरु, शु शुक्र, श शनि, रा राहु, के केतु; उसके बाद की संख्या अंश है।')
+      : L('How to read (South Indian style): each box is a fixed sign, starting with Aries (Mesha) second from the top-left and going clockwise. The box with the diagonal line is your Lagna (1st house).', 'कैसे पढ़ें (दक्षिण भारतीय शैली): हर खाना एक निश्चित राशि है, ऊपर बाएँ से दूसरा खाना मेष है और राशियाँ घड़ी की दिशा में चलती हैं। तिरछी रेखा वाला खाना आपका लग्न (पहला भाव) है।')} ℞ = ${L('retrograde', 'वक्री')}.</p>
   </section>`;
 }
 
@@ -238,55 +275,62 @@ function moonChart(k) {
 function planetsTable(k, a) {
   const rows = P_ORDER.map((p) => {
     const P = k.planets[p], s = a.strength[p];
-    return `<tr><td><b>${p}</b> <small>${PLANET_HINDI[p]}</small></td><td>${SIGNS[P.sign]}</td><td>${dms(P.deg)}${P.retro && p !== 'Rahu' && p !== 'Ketu' ? ' ℞' : ''}</td>
-      <td>${P.house}</td><td>${P.nakshatra.name} ${P.nakshatra.pada} <small>(${P.nakshatra.lord})</small></td><td>${SIGNS[P.vargas.D9]}</td>
-      <td>${esc(s.dignity)}${s.combust ? ', combust' : ''}</td><td>${esc(a.fn[p].nature)}</td><td class="score">${bar(s.score)}</td></tr>`;
+    return `<tr><td><b>${pn(p)}</b> ${isHi() ? '' : `<small>${PLANET_HINDI[p]}</small>`}</td><td>${sn(P.sign)}</td><td>${dms(P.deg)}${P.retro && p !== 'Rahu' && p !== 'Ketu' ? ' ℞' : ''}</td>
+      <td>${P.house}</td><td>${nk(P.nakshatra.name)} ${P.nakshatra.pada} <small>(${pn(P.nakshatra.lord)})</small></td><td>${sn(P.vargas.D9)}</td>
+      <td>${esc(tv(s.dignity))}${s.combust ? L(', combust', ', अस्त') : ''}</td><td>${esc(tv(a.fn[p].nature))}</td><td class="score">${bar(s.score)}</td></tr>`;
   }).join('');
-  return `<section id="sec-planets" class="card"><h2><span class="ic">🪐</span>Planetary positions</h2>
-    <div class="scroll"><table><thead><tr><th>Graha</th><th>Sign</th><th>Degree</th><th>House</th><th>Nakshatra</th><th>Navamsa</th><th>Dignity</th><th>For this Lagna</th><th>Strength</th></tr></thead><tbody>
-    <tr><td><b>Lagna</b></td><td>${SIGNS[k.lagna.sign]}</td><td>${dms(k.lagna.deg)}</td><td>1</td><td>${k.lagna.nakshatra.name} ${k.lagna.nakshatra.pada}</td><td>${SIGNS[k.lagna.vargas.D9]}</td><td></td><td></td><td></td></tr>
+  return `<section id="sec-planets" class="card"><h2><span class="ic">🪐</span>${L('Planetary positions', 'ग्रह स्थिति')}</h2>
+    ${explain(section('planets'))}
+    <div class="scroll"><table><thead><tr><th>${L('Graha', 'ग्रह')}</th><th>${L('Sign', 'राशि')}</th><th>${L('Degree', 'अंश')}</th><th>${L('House', 'भाव')}</th><th>${L('Nakshatra', 'नक्षत्र')}</th><th>${L('Navamsa', 'नवांश')}</th><th>${L('Dignity', 'स्थिति')}</th><th>${L('For this Lagna', 'इस लग्न के लिए')}</th><th>${L('Strength', 'बल')}</th></tr></thead><tbody>
+    <tr><td><b>${L('Lagna', 'लग्न')}</b></td><td>${sn(k.lagna.sign)}</td><td>${dms(k.lagna.deg)}</td><td>1</td><td>${nk(k.lagna.nakshatra.name)} ${k.lagna.nakshatra.pada}</td><td>${sn(k.lagna.vargas.D9)}</td><td></td><td></td><td></td></tr>
     ${rows}</tbody></table></div>
-    <p class="hint">Strength is a transparent 0–100 index combining dignity, house, directional strength, combustion, retrogression, navamsa, Moon's brightness, conjunctions and planetary war. It approximates, but is not, full Shadbala.</p>
+    <p class="hint">${L('Strength is a transparent 0–100 index combining dignity, house, directional strength, combustion, retrogression, navamsa, Moon\'s brightness, conjunctions and planetary war. It approximates, but is not, full Shadbala.', 'बल 0–100 का पारदर्शी सूचकांक है जिसमें राशि-स्थिति, भाव, दिग्बल, अस्त, वक्री, नवांश, चंद्र का प्रकाश, युति और ग्रह-युद्ध शामिल हैं। यह पूर्ण षड्बल का अनुमान है, स्वयं षड्बल नहीं।')}</p>
   </section>`;
 }
 
 function effects(k, a) {
-  return `<section id="sec-effects" class="card"><h2><span class="ic">🌗</span>What each planet is doing in your chart</h2>
+  return `<section id="sec-effects" class="card"><h2><span class="ic">🌗</span>${L('What each planet is doing in your chart', 'आपकी कुंडली में हर ग्रह क्या कर रहा है')}</h2>
+    ${explain(section('effects'))}
     ${a.houseEffects.map((e) => `<article class="effect ${e.leaning}">
-      <h3>${e.planet} in the ${ord(e.house)} house <small>(${SIGNS[e.sign]})</small> ${badge(e.strength.label)} ${badge(e.nature)}</h3>
-      <p class="meta">${esc(e.owns)}. Signifies ${PLANET_KARAKA[e.planet]}. ${e.strength.notes.length ? 'Factors: ' + esc(e.strength.notes.join('; ')) + '.' : ''}</p>
-      <p class="good"><b>Good:</b> ${esc(e.good)}</p>
-      <p class="bad"><b>Challenging:</b> ${esc(e.bad)}</p>
-      <p class="lean">${e.leaning === 'good' ? `${e.planet} is well-placed and strong, so the favourable results dominate.` : e.leaning === 'bad' ? `${e.planet} is weak or afflicted, so the challenging side is more likely; see remedies below.` : `${e.planet} gives mixed results; both sides show at different times, especially in its dasha.`}</p>
+      <h3>${L(`${e.planet} in the ${ord(e.house)} house`, `${house(e.house)} में ${pn(e.planet)}`)} <small>(${sn(e.sign)})</small> ${badge(e.strength.label)} ${badge(e.nature)}</h3>
+      <p class="meta">${esc(e.owns)}. ${L('Signifies', 'कारक')}: ${karaka(e.planet)}. ${L('This house is about', 'यह भाव')} ${esc(houseShort(e.house))}${L('.', ' से जुड़ा है।')} ${e.strength.notes.length ? L('Factors: ', 'कारण: ') + esc(e.strength.notes.join('; ')) + '.' : ''}</p>
+      <p class="good"><b>${L('Good:', 'शुभ:')}</b> ${esc(e.good)}</p>
+      <p class="bad"><b>${L('Challenging:', 'चुनौती:')}</b> ${esc(e.bad)}</p>
+      <p class="lean">${e.leaning === 'good' ? L(`${e.planet} is well-placed and strong, so the favourable results dominate.`, `${pn(e.planet)} अच्छी स्थिति में और बलवान हैं, इसलिए शुभ फल अधिक मिलते हैं।`) : e.leaning === 'bad' ? L(`${e.planet} is weak or afflicted, so the challenging side is more likely; see remedies below.`, `${pn(e.planet)} कमज़ोर या पीड़ित हैं, इसलिए चुनौतीपूर्ण पक्ष अधिक संभव है; नीचे उपाय देखें।`) : L(`${e.planet} gives mixed results; both sides show at different times, especially in its dasha.`, `${pn(e.planet)} मिश्रित फल देते हैं; दोनों पक्ष अलग-अलग समय पर, विशेषकर इनकी दशा में दिखते हैं।`)}</p>
     </article>`).join('')}
   </section>`;
 }
 
 function housesSec(k, a) {
-  return `<section id="sec-houses" class="card"><h2><span class="ic">🏛️</span>House-by-house analysis (Bhavas)</h2>
-    <div class="scroll"><table><thead><tr><th>House</th><th>Sign</th><th>Lord → placed in</th><th>Occupants</th><th>Aspected by</th><th>Verdict</th></tr></thead><tbody>
-    ${a.houses.map((h) => `<tr><td><b>${h.num}</b> ${HOUSE_NAMES[h.num - 1]}<br><small>${esc(h.topics)}</small></td><td>${SIGNS[h.sign]}</td>
-      <td>${h.lord} → ${ord(h.lordHouse)} <small>(${h.lordStrength.toLowerCase()})</small></td><td>${h.occupants.join(', ') || '—'}</td><td>${h.aspects.join(', ') || '—'}</td>
+  return `<section id="sec-houses" class="card"><h2><span class="ic">🏛️</span>${L('House-by-house analysis (Bhavas)', 'भाव-दर-भाव विश्लेषण')}</h2>
+    ${explain(section('houses'))}
+    <div class="scroll"><table><thead><tr><th>${L('House', 'भाव')}</th><th>${L('Sign', 'राशि')}</th><th>${L('Lord → placed in', 'स्वामी → स्थित')}</th><th>${L('Occupants', 'बैठे ग्रह')}</th><th>${L('Aspected by', 'दृष्टि')}</th><th>${L('Verdict', 'निष्कर्ष')}</th></tr></thead><tbody>
+    ${a.houses.map((h) => `<tr><td><b>${h.num}</b> ${isHi() ? '' : HOUSE_NAMES[h.num - 1]}<br><small>${esc(h.topics)}</small></td><td>${sn(h.sign)}</td>
+      <td>${pn(h.lord)} → ${house(h.lordHouse)} <small>(${lcLabel(h.lordStrength)})</small></td><td>${list(h.occupants.map(pn)) || '—'}</td><td>${list(h.aspects.map(pn)) || '—'}</td>
       <td>${badge(h.verdict)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
+const lcLabel = (s) => L(s.toLowerCase(), tv(s));
 
 function doshaSec(a, d) {
-  return `<section id="sec-doshas" class="card"><h2><span class="ic">⚠️</span>Doshas &amp; curses</h2>
-    ${a.doshas.map((d) => `<article class="dosha ${d.present ? 'yes' : 'no'}">
-      <h3>${esc(d.name)} ${d.present ? badge(d.severity || 'Present') : badge('Not present')}</h3>
-      <p>${esc(d.detail)}</p>
-      ${d.remedies ? `<details><summary>Remedies</summary><ul>${d.remedies.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
-      ${d.timeline && d.timeline.length ? `<details><summary>Sade Sati periods</summary><ul>${d.timeline.map((t) => `<li>${esc(t.phase)}: ${fmtDate(t.start)} – ${t.end ? fmtDate(t.end) : '…'}</li>`).join('')}</ul></details>` : ''}
+  return `<section id="sec-doshas" class="card"><h2><span class="ic">⚠️</span>${L('Doshas &amp; curses', 'दोष और शाप')}</h2>
+    ${explain(section('doshas'), L('What is a dosha?', 'दोष क्या है?'))}
+    ${a.doshas.map((x) => `<article class="dosha ${x.present ? 'yes' : 'no'}">
+      <h3>${esc(x.name)} ${x.present ? badge(x.severity || 'Present') : badge('Not present')}</h3>
+      ${doshaText(x.key) ? `<details class="whatwhy" ${x.present ? 'open' : ''}><summary>${L(`What is ${x.name.replace(/ \(.*\)/, '')} and why does it matter?`, `${x.name.replace(/ \(.*\)/, '')} क्या है और यह क्यों मायने रखता है?`)}</summary><p>${doshaText(x.key)}</p></details>` : ''}
+      <p><b>${L('In your chart:', 'आपकी कुंडली में:')}</b> ${esc(x.detail)}</p>
+      ${x.remedies ? `<details><summary>${L('Remedies', 'उपाय')}</summary><ul>${x.remedies.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
+      ${x.timeline && x.timeline.length ? `<details><summary>${L('Sade Sati periods', 'साढ़े साती की अवधियाँ')}</summary><ul>${x.timeline.map((tt) => `<li>${esc(phaseName(tt.phase))}: ${fmtDate(tt.start)} – ${tt.end ? fmtDate(tt.end) : '…'}</li>`).join('')}</ul></details>` : ''}
     </article>`).join('')}
-    <h3 class="sub">Shaap (curses) indicated in the chart</h3>
-    <p class="hint">Brihat Parashara Hora Shastra describes curses carried from past lives, read from afflictions to the karaka planets and the 5th / 9th houses. They are indications to be pacified, not certainties.</p>
-    ${d.shaap.length ? d.shaap.map((c) => `<article class="dosha yes"><h3>${esc(c.name)} ${badge(c.strength)}</h3><p>${esc(c.why)}</p><details><summary>Remedies</summary><p>${esc(c.remedy)}</p></details></article>`).join('') : '<p>No classical shaap combination is formed.</p>'}
+    <h3 class="sub">${L('Shaap (curses) indicated in the chart', 'कुंडली में शाप के संकेत')}</h3>
+    ${explain(section('shaap'), L('What is a shaap?', 'शाप क्या है?'))}
+    ${d.shaap.length ? d.shaap.map((c) => `<article class="dosha yes"><h3>${esc(c.name)} ${badge(c.strength)}</h3><p>${esc(c.why)}</p><details><summary>${L('Remedies', 'उपाय')}</summary><p>${esc(c.remedy)}</p></details></article>`).join('') : `<p>${L('No classical shaap combination is formed.', 'कोई शास्त्रीय शाप योग नहीं बनता।')}</p>`}
   </section>`;
 }
 
 function kingSec(d) {
-  return `<section id="sec-king" class="card accent-gold"><h2><span class="ic">👑</span>The King of your chart: ${d.king.king}</h2>
+  return `<section id="sec-king" class="card accent-gold"><h2><span class="ic">👑</span>${L('The King of your chart', 'आपकी कुंडली का राजा')}: ${pn(d.king.king)}</h2>
+    ${explain(section('king'))}
     ${d.king.lines.map((l) => `<p>${l}</p>`).join('')}
   </section>`;
 }
@@ -297,62 +341,64 @@ function gauge(score) {
 }
 
 function lifeSec(d) {
-  const period = (t) => `<li>${t.maha} Mahadasha / ${t.antar} Antardasha: ${fmtDate(t.start)} – ${fmtDate(t.end)}${t.score >= 2 ? ' <b class="hot">strong</b>' : ''}</li>`;
-  return `<section id="sec-life" class="card"><h2><span class="ic">🧭</span>Life areas in depth</h2>
-    <p class="hint">Each area combines the relevant houses, their lords, natural significators (karakas) and divisional charts. "Timing" lists upcoming dasha periods ruled by the planets that signify the area.</p>
+  const period = (tt) => `<li>${L(`${tt.maha} Mahadasha / ${tt.antar} Antardasha`, `${pn(tt.maha)} महादशा / ${pn(tt.antar)} अंतर्दशा`)}: ${fmtDate(tt.start)} – ${fmtDate(tt.end)}${tt.score >= 2 ? ` <b class="hot">${L('strong', 'प्रबल')}</b>` : ''}</li>`;
+  return `<section id="sec-life" class="card"><h2><span class="ic">🧭</span>${L('Life areas in depth', 'जीवन-क्षेत्र विस्तार से')}</h2>
+    ${explain(section('life'), L('How to read this section', 'यह भाग कैसे पढ़ें'))}
     <div class="areas">${d.areas.map((ar) => `<article class="area" id="area-${ar.id}">
-      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(ar.verdict)}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
+      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
       <p>${esc(ar.summary)}</p>
       <div class="cols">
-        ${ar.plus.length ? `<div><h4 class="good">Supporting factors</h4><ul>${ar.plus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-        ${ar.minus.length ? `<div><h4 class="bad">Challenging factors</h4><ul>${ar.minus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        ${ar.plus.length ? `<div><h4 class="good">${L('Supporting factors', 'सहायक कारक')}</h4><ul class="factors">${ar.plus.map(factor).join('')}</ul></div>` : ''}
+        ${ar.minus.length ? `<div><h4 class="bad">${L('Challenging factors', 'चुनौतीपूर्ण कारक')}</h4><ul class="factors">${ar.minus.map(factor).join('')}</ul></div>` : ''}
       </div>
-      ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? 'Delay analysis' : 'Watch-outs'}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${ar.timing.length ? `<h4>${ar.id === 'health' ? 'Periods needing health care' : 'Timing: periods that activate this area'}</h4><ul>${ar.timing.map(period).join('')}</ul>` : ''}
+      ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? L('Delay analysis: why it may come late', 'देरी का विश्लेषण: यह देर से क्यों आ सकता है') : L('Watch-outs', 'सावधानियाँ')}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${ar.timing.length ? `<h4>${ar.id === 'health' ? L('Periods needing health care', 'स्वास्थ्य पर ध्यान देने का समय') : L('Favourable periods (dasha) that activate this area', 'अनुकूल समय (दशा) जो इस क्षेत्र को सक्रिय करते हैं')}</h4><ul>${ar.timing.map(period).join('')}</ul>` : ''}
       ${ar.note ? `<p class="hint">${esc(ar.note)}</p>` : ''}
-      ${ar.transits && ar.transits.length ? `<h4>Jupiter–Saturn double transit on the 7th house / 7th lord</h4><ul>${ar.transits.map((w) => `<li>${fmtDate(w.start)} – ${fmtDate(w.end)}</li>`).join('')}</ul><p class="hint">Classical rule: marriage usually happens when a supporting dasha runs and Jupiter and Saturn both influence the 7th house or its lord.</p>` : ''}
-      <details><summary>Remedies for this area</summary><ul>${ar.remedies.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
+      ${ar.transits && ar.transits.length ? `<h4>${L('Jupiter–Saturn double transit on the 7th house / 7th lord', '7वें भाव / सप्तमेश पर गुरु-शनि का दोहरा गोचर')}</h4><ul>${ar.transits.map((w) => `<li>${fmtDate(w.start)} – ${fmtDate(w.end)}</li>`).join('')}</ul><p class="hint">${L('Classical rule: marriage usually happens when a supporting dasha runs and Jupiter and Saturn both influence the 7th house or its lord.', 'शास्त्रीय नियम: विवाह प्रायः तब होता है जब सहायक दशा चल रही हो और गुरु व शनि दोनों 7वें भाव या उसके स्वामी को प्रभावित करें।')}</p>` : ''}
+      <details><summary>${L('Remedies for this area', 'इस क्षेत्र के उपाय')}</summary><ul>${ar.remedies.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     </article>`).join('')}</div>
   </section>`;
 }
 
 function relationSec(d) {
-  return `<section id="sec-relations" class="card"><h2><span class="ic">🔗</span>Conjunctions &amp; aspects</h2>
-    <p class="hint">Planets in the same house blend their energies; a planet's aspect (drishti) is its gaze, which can protect, restrain or provoke.</p>
-    ${d.rel.conj.length ? d.rel.conj.map((c) => `<article class="effect mixed"><h3>${c.pair.join(' + ')} in the ${ord(c.house)} house <small>(${c.orb.toFixed(1)}° apart)</small></h3><p>${esc(c.text)}</p></article>`).join('') : '<p>No two planets share a house.</p>'}
-    <h3 class="sub">Important aspects</h3>
-    <ul class="aspects">${d.rel.aspects.map((x) => `<li><b>${x.from} → ${x.to}:</b> ${esc(x.text)}</li>`).join('')}</ul>
+  return `<section id="sec-relations" class="card"><h2><span class="ic">🔗</span>${L('Conjunctions &amp; aspects', 'युति और दृष्टि')}</h2>
+    ${explain(section('relations'))}
+    ${d.rel.conj.length ? d.rel.conj.map((c) => `<article class="effect mixed"><h3>${L(`${c.pair.join(' + ')} in the ${ord(c.house)} house`, `${house(c.house)} में ${c.pair.map(pn).join(' + ')}`)} <small>(${c.orb.toFixed(1)}° ${L('apart', 'दूरी')})</small></h3><p>${esc(c.text)}</p></article>`).join('') : `<p>${L('No two planets share a house.', 'कोई दो ग्रह एक भाव में नहीं हैं।')}</p>`}
+    <h3 class="sub">${L('Important aspects', 'महत्वपूर्ण दृष्टियाँ')}</h3>
+    <ul class="aspects">${d.rel.aspects.map((x) => `<li><b>${pn(x.from)} → ${pn(x.to)}:</b> ${esc(x.text)}</li>`).join('')}</ul>
   </section>`;
 }
 
 function yogaSec(a) {
-  return `<section id="sec-yogas" class="card"><h2><span class="ic">🌟</span>Yogas (planetary combinations)</h2>
-    ${a.yogas.length ? `<ul class="yogas">${a.yogas.map((y) => `<li class="${y.good ? 'good' : 'bad'}"><b>${esc(y.name)}</b>: ${esc(y.detail)}</li>`).join('')}</ul>` : '<p>No major classical yogas detected.</p>'}
+  return `<section id="sec-yogas" class="card"><h2><span class="ic">🌟</span>${L('Yogas (planetary combinations)', 'योग (ग्रहों के विशेष मेल)')}</h2>
+    ${explain(section('yogas'), L('What is a yoga?', 'योग क्या है?'))}
+    ${a.yogas.length ? `<ul class="yogas">${a.yogas.map((y) => `<li class="${y.good ? 'good' : 'bad'}"><b>${esc(y.name)}</b>: ${esc(y.detail)}${yogaText(y.key) ? `<span class="why">${esc(yogaText(y.key))}</span>` : ''}</li>`).join('')}</ul>` : `<p>${L('No major classical yogas detected.', 'कोई बड़ा शास्त्रीय योग नहीं मिला।')}</p>`}
   </section>`;
 }
 
 function karmaSec(a) {
-  return `<section id="sec-karma" class="card"><h2><span class="ic">♾️</span>Past-life karma reflected in this life</h2>
-    <p class="hint">Jyotish reads past-life tendencies through Rahu–Ketu, the Atmakaraka, the 5th, 9th and 12th houses, Saturn and the D60 chart.</p>
+  return `<section id="sec-karma" class="card"><h2><span class="ic">♾️</span>${L('Past-life karma reflected in this life', 'इस जीवन में पूर्वजन्म के कर्म का प्रतिबिंब')}</h2>
+    ${explain(section('karma'))}
     ${a.karmic.items.map((it) => `<article><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></article>`).join('')}
   </section>`;
 }
 
 function remedySec(k, a) {
-  const all = P_ORDER.map((p) => `<tr><td><b>${p}</b></td><td class="score">${bar(a.strength[p].score)}</td><td>${badge(a.strength[p].label)}</td><td><small>${esc(a.strength[p].notes.join('; '))}</small></td></tr>`).join('');
-  return `<section id="sec-remedies" class="card"><h2><span class="ic">💎</span>Planet strength &amp; remedies</h2>
-    <div class="scroll"><table><thead><tr><th>Graha</th><th>Strength</th><th></th><th>Why</th></tr></thead><tbody>${all}</tbody></table></div>
+  const all = P_ORDER.map((p) => `<tr><td><b>${pn(p)}</b></td><td class="score">${bar(a.strength[p].score)}</td><td>${badge(a.strength[p].label)}</td><td><small>${esc(a.strength[p].notes.join('; '))}</small></td></tr>`).join('');
+  return `<section id="sec-remedies" class="card"><h2><span class="ic">💎</span>${L('Planet strength &amp; remedies', 'ग्रह बल और उपाय')}</h2>
+    ${explain(section('remedies'))}
+    <div class="scroll"><table><thead><tr><th>${L('Graha', 'ग्रह')}</th><th>${L('Strength', 'बल')}</th><th></th><th>${L('Why', 'क्यों')}</th></tr></thead><tbody>${all}</tbody></table></div>
     ${a.remedies.length ? a.remedies.map((r) => `<article class="remedy">
-      <h3>Strengthen ${r.planet} (${PLANET_HINDI[r.planet]}) ${badge(r.nature)}</h3>
-      ${r.reasons.length ? `<p class="meta">Weak because: ${esc(r.reasons.join('; '))}.</p>` : ''}
+      <h3>${L(`Strengthen ${r.planet} (${PLANET_HINDI[r.planet]})`, `${pn(r.planet)} को मज़बूत करें`)} ${badge(r.nature)}</h3>
+      ${r.reasons.length ? `<p class="meta">${L('Weak because', 'कमज़ोर क्यों')}: ${esc(r.reasons.join('; '))}.</p>` : ''}
       <ul>
-        <li><b>Mantra:</b> ${esc(r.beej)} — ${r.count.toLocaleString()} times over 40 days (or 108 daily). Also: ${esc(r.vedic)}.</li>
-        <li><b>Deity &amp; day:</b> ${esc(r.deity)}, ${r.day}.</li>
-        <li><b>Daan (charity):</b> ${esc(r.daan)}.</li>
-        <li><b>Fast:</b> ${esc(r.fast)}.</li>
-        <li><b>Gemstone:</b> ${esc(r.gemAdvice)}</li>
-        <li><b>Lifestyle:</b> ${esc(r.lifestyle)}</li>
-      </ul></article>`).join('') : '<p>No planet is critically weak. Keep up general practices for your Lagna lord and current dasha lord.</p>'}
+        <li><b>${L('Mantra:', 'मंत्र:')}</b> ${esc(r.beej)} — ${L(`${r.count.toLocaleString()} times over 40 days (or 108 daily). Also: ${esc(r.vedic)}.`, `40 दिनों में ${r.count.toLocaleString('hi-IN')} बार (या प्रतिदिन 108)। साथ में: ${esc(r.vedic)}।`)}</li>
+        <li><b>${L('Deity &amp; day:', 'देवता और दिन:')}</b> ${esc(r.deity)}, ${esc(r.day)}.</li>
+        <li><b>${L('Daan (charity):', 'दान:')}</b> ${esc(r.daan)}.</li>
+        <li><b>${L('Fast:', 'व्रत:')}</b> ${esc(r.fast)}.</li>
+        <li><b>${L('Gemstone:', 'रत्न:')}</b> ${esc(r.gemAdvice)}</li>
+        <li><b>${L('Lifestyle:', 'जीवनशैली:')}</b> ${esc(r.lifestyle)}</li>
+      </ul></article>`).join('') : `<p>${L('No planet is critically weak. Keep up general practices for your Lagna lord and current dasha lord.', 'कोई ग्रह बहुत कमज़ोर नहीं है। अपने लग्नेश और वर्तमान दशा-स्वामी के सामान्य उपाय करते रहें।')}</p>`}
   </section>`;
 }
 
@@ -360,34 +406,55 @@ function dashaSec(k, cd) {
   const now = new Date();
   const rows = k.dasha.maha.map((m) => {
     const active = m.start <= now && now < m.end;
-    return `<tr class="dasha-row ${active ? 'active' : ''}"><td><b>${m.lord}</b></td><td>${fmtDate(m.start)}</td><td>${fmtDate(m.end)}</td><td>${MAHADASHA_TEXT[m.lord]}</td></tr>
-      <tr class="sub ${active ? 'open' : ''}"><td colspan="4"><div class="antar">${m.sub.map((s) => `<span class="${s.start <= now && now < s.end ? 'active' : ''}">${m.lord}–${s.lord}: ${fmtDate(s.start)} → ${fmtDate(s.end)}</span>`).join('')}</div></td></tr>`;
+    return `<tr class="dasha-row ${active ? 'active' : ''}"><td><b>${pn(m.lord)}</b></td><td>${fmtDate(m.start)}</td><td>${fmtDate(m.end)}</td><td>${mdText(m.lord)}</td></tr>
+      <tr class="sub ${active ? 'open' : ''}"><td colspan="4"><div class="antar">${m.sub.map((s) => `<span class="${s.start <= now && now < s.end ? 'active' : ''}">${pn(m.lord)}–${pn(s.lord)}: ${fmtDate(s.start)} → ${fmtDate(s.end)}</span>`).join('')}</div></td></tr>`;
   }).join('');
-  const lord = cd[0]?.lord;
-  return `<section id="sec-dasha" class="card"><h2><span class="ic">⏳</span>Vimshottari Dasha</h2>
-    <p>Balance at birth: ${k.dasha.balance.lord} dasha, ${k.dasha.balance.years.toFixed(2)} years.
-    ${cd.length ? `Running now: <b>${cd.map((d) => d.lord).join(' › ')}</b> (Mahadasha ${fmtDate(cd[0].start)} – ${fmtDate(cd[0].end)}). ${lord ? `${lord} is in your ${ord(k.planets[lord].house)} house, so this period activates ${esc(HOUSE_TOPIC(k.planets[lord].house))}.` : ''}` : ''}</p>
-    <div class="scroll"><table class="dasha"><thead><tr><th>Mahadasha</th><th>From</th><th>To</th><th>Theme</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Click a Mahadasha to see its Antardashas.</p>
+  const [md, ad] = cd;
+  let nowText = '';
+  if (md) {
+    const h = k.planets[md.lord].house;
+    nowText = L(`<b>Right now</b> you are in the <b>${md.lord} Mahadasha</b> (the big chapter, ${fmtDate(md.start)} to ${fmtDate(md.end)}). ${md.lord} sits in your ${ord(h)} house, so this chapter brings ${houseShort(h)} into focus. ${mdText(md.lord)}`,
+      `<b>अभी</b> आप <b>${pn(md.lord)} महादशा</b> में हैं (बड़ा अध्याय, ${fmtDate(md.start)} से ${fmtDate(md.end)})। ${pn(md.lord)} आपके ${house(h)} में हैं, इसलिए यह अध्याय ${houseShort(h)} को आगे लाता है। ${mdText(md.lord)}`);
+    if (ad) {
+      const h2 = k.planets[ad.lord].house;
+      nowText += ' ' + L(`Within it, the <b>${ad.lord} Antardasha</b> runs until ${fmtDate(ad.end)}: ${ad.lord} is in your ${ord(h2)} house, so for these months ${houseShort(h2)} are especially active.`,
+        `इसके भीतर <b>${pn(ad.lord)} अंतर्दशा</b> ${fmtDate(ad.end)} तक चल रही है: ${pn(ad.lord)} आपके ${house(h2)} में हैं, इसलिए इन महीनों में ${houseShort(h2)} विशेष रूप से सक्रिय रहेंगे।`);
+    }
+  }
+  return `<section id="sec-dasha" class="card"><h2><span class="ic">⏳</span>${L('Vimshottari Dasha', 'विंशोत्तरी दशा')}</h2>
+    ${explain(section('dasha'), L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?'))}
+    <p>${L(`Balance at birth: ${k.dasha.balance.lord} dasha, ${k.dasha.balance.years.toFixed(2)} years.`, `जन्म के समय शेष: ${pn(k.dasha.balance.lord)} दशा, ${k.dasha.balance.years.toFixed(2)} वर्ष।`)}</p>
+    ${nowText ? `<p class="now">${nowText}</p>` : ''}
+    <div class="scroll"><table class="dasha"><thead><tr><th>${L('Mahadasha', 'महादशा')}</th><th>${L('From', 'से')}</th><th>${L('To', 'तक')}</th><th>${L('Theme', 'विषय')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint">${L('Click a Mahadasha to see its Antardashas.', 'अंतर्दशाएँ देखने के लिए किसी महादशा पर क्लिक करें।')}</p>
+    ${explain(section('saturn'), L('What are Sade Sati and Dhaiya?', 'साढ़े साती और ढैय्या क्या हैं?'))}
   </section>`;
 }
-const HOUSE_TOPIC = (h) => ['self and health', 'wealth and family', 'courage and siblings', 'home and mother', 'children and intellect', 'health, work and competition', 'marriage and partnerships', 'transformation and hidden matters', 'fortune, father and dharma', 'career and status', 'gains and networks', 'expenses, foreign lands and spirituality'][h - 1];
 
+const AREA_HI = { D1: 'शरीर, संपूर्ण जीवन', D2: 'धन', D3: 'भाई-बहन, साहस', D4: 'संपत्ति, भाग्य', D7: 'संतान', D9: 'विवाह, धर्म, भीतरी बल', D10: 'करियर', D12: 'माता-पिता', D16: 'वाहन, सुख', D20: 'आध्यात्मिक प्रगति', D24: 'शिक्षा', D30: 'कष्ट, स्वास्थ्य', D60: 'पूर्वजन्म कर्म' };
 function vargaSec(k) {
-  const opts = Object.entries(VARGAS).map(([key, v]) => `<option value="${key}" ${key === 'D10' ? 'selected' : ''}>${key} ${v.name} — ${v.area}</option>`).join('');
+  const opts = Object.entries(VARGAS).map(([key, v]) => `<option value="${key}" ${key === 'D10' ? 'selected' : ''}>${key} ${v.name} — ${L(v.area, AREA_HI[key])}</option>`).join('');
   const rows = ['Lagna', ...P_ORDER].map((p) => {
     const obj = p === 'Lagna' ? k.lagna : k.planets[p];
-    return `<tr><td><b>${p}</b></td>${Object.keys(VARGAS).map((v) => `<td>${SIGNS[obj.vargas[v]].slice(0, 3)}</td>`).join('')}</tr>`;
+    return `<tr><td><b>${p === 'Lagna' ? L('Lagna', 'लग्न') : pn(p)}</b></td>${Object.keys(VARGAS).map((v) => `<td>${isHi() ? sn(obj.vargas[v]) : SIGNS[obj.vargas[v]].slice(0, 3)}</td>`).join('')}</tr>`;
   }).join('');
-  return `<section id="sec-vargas" class="card"><h2><span class="ic">🧩</span>Divisional charts (Shodashvarga)</h2>
-    <label>Show chart <select id="varga-pick">${opts}</select></label>
+  return `<section id="sec-vargas" class="card"><h2><span class="ic">🧩</span>${L('Divisional charts (Shodashvarga)', 'वर्ग कुंडलियाँ (षोडशवर्ग)')}</h2>
+    ${explain(section('vargas'))}
+    <label>${L('Show chart', 'कुंडली दिखाएँ')} <select id="varga-pick">${opts}</select></label>
+    <p class="explain-inline" id="varga-explain">${vargaText('D10')}</p>
     <div class="charts single"><figure id="varga-chart">${chartSvg(k, 'D10', 'D10')}</figure></div>
     <div class="scroll"><table class="vargas"><thead><tr><th></th>${Object.keys(VARGAS).map((v) => `<th>${v}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
   </section>`;
 }
 
+function glossarySec() {
+  return `<section id="sec-glossary" class="card"><h2><span class="ic">📖</span>${L('Jyotish words in simple language', 'ज्योतिष के शब्द सरल भाषा में')}</h2>
+    <dl class="glossary">${glossary().map(([term, def]) => `<dt>${term}</dt><dd>${def}</dd>`).join('')}</dl>
+  </section>`;
+}
+
 // ---------------- Startup
-renderSaved();
+applyLang();
 if (location.hash.length > 1) {
   const params = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (params.date) { fillForm(params); form.requestSubmit(); }

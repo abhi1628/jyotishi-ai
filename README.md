@@ -44,6 +44,8 @@ Enter name, date, time and place of birth, and get an astronomically precise sid
 | **Strength and remedies** | A transparent 0–100 strength index for each planet. For weak planets: beej mantra with japa count, deity, daan, fast, lifestyle, and **gemstone advice only when the planet is a functional benefic** for your ascendant |
 | **Vimshottari dasha** | Mahadashas and Antardashas with dates; the current period is highlighted |
 | **Divisional charts** | D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D30 and D60, in a table and as charts |
+| **Plain-language explanations** | Every section opens with "what does this mean?". Each chart, divisional chart and dosha says *what it is* and *why it matters*; every supporting or challenging factor says what it means for you; Mahadasha and Antardasha are explained with the running period in plain words; a glossary explains Lagna, bhava, nakshatra, combust, kendra and other terms |
+| **हिन्दी** | One click switches the whole site and the full reading to Hindi (the choice is remembered) |
 
 Type the place of birth and pick it from the list: coordinates and the historical time zone are filled in automatically (an Advanced section allows manual correction). Charts are saved on your device, the URL can be shared, and the whole report can be printed or saved as a PDF.
 
@@ -102,7 +104,7 @@ python3 -m http.server 8000   # or any static server
 node tests/run.mjs
 ```
 
-The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, and a run of the full reading on every fixture.
+The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, a run of the full reading on every fixture, and a check that the Hindi reading has no untranslated English and every dosha has an explanation.
 
 ## Project structure
 
@@ -114,6 +116,9 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/analysis.js` | Dignity, strength, functional nature, house judgement, doshas, yogas, karma, remedies |
 | `js/reading.js` | In-depth reading: the King, conjunctions and aspects, shaap, life areas, timing, double transits |
 | `js/data.js`, `js/reading-data.js` | Classical reference data and interpretation texts |
+| `js/data-hi.js`, `js/reading-data-hi.js` | Hindi versions of the interpretation texts |
+| `js/i18n.js` | Language switch, Hindi names of planets, signs and nakshatras, interface strings |
+| `js/explain.js` | Plain-language "what / why" explanations (sections, charts, doshas, yogas, dasha, factors, glossary) in English and Hindi |
 | `js/charts.js` | North and South Indian SVG charts |
 | `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |

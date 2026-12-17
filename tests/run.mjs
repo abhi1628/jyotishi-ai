@@ -15,6 +15,8 @@ const { fullAnalysis } = await import('../js/analysis.js');
 const { deepReading } = await import('../js/reading.js');
 const { localToUtc } = await import('../js/geo.js');
 const { SIGNS } = await import('../js/data.js');
+const { setLang } = await import('../js/i18n.js');
+const { doshaText, section } = await import('../js/explain.js');
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('✓', name); };
@@ -105,6 +107,33 @@ test('Deep reading runs for every fixture chart without errors', () => {
     assert.ok(d.areas.length >= 9 && d.king.lines.length >= 3);
     for (const ar of d.areas) assert.ok(ar.score >= 0 && ar.score <= 100 && ar.summary.length > 20, ar.id);
   }
+});
+
+test('Hindi reading is fully translated and every dosha has an explanation', () => {
+  const latin = /[A-Za-z]{4,}/g;
+  // Words allowed to stay in Latin script inside Hindi text (chart codes, proper names, units).
+  const allowed = /^(Navamsa|Rashi|Kumbh|Google|Maps|UTC|IST|Swiss|Ephemeris|Shashtiamsa|Kaal|Sarp)$/;
+  setLang('hi');
+  try {
+    for (const f of fixtures) {
+      const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+      k.input.gender = 'male';
+      const a = fullAnalysis(k, new Date('2026-01-01'));
+      const d = deepReading(k, a, new Date('2026-01-01'));
+      const texts = [
+        ...a.houseEffects.flatMap((e) => [e.good, e.bad, e.owns]), ...a.doshas.flatMap((x) => [x.name, x.detail, ...(x.remedies || [])]),
+        ...a.yogas.flatMap((y) => [y.name, y.detail]), ...a.karmic.items.flatMap((x) => [x.title, x.text]),
+        ...d.king.lines, ...d.insights, ...d.shaap.flatMap((x) => [x.name, x.why]), ...d.rel.conj.map((c) => c.text), ...d.rel.aspects.map((c) => c.text),
+        ...d.areas.flatMap((ar) => [ar.title, ar.summary, ...ar.delays, ...ar.plus.map((x) => x.t || x), ...ar.minus.flatMap((x) => [x.t, x.why]), ...ar.remedies]),
+      ];
+      for (const tx of texts) {
+        const bad = (String(tx).replace(/<[^>]+>/g, '').replace(/"[^"]*"/g, '').match(latin) || []).filter((w) => !allowed.test(w));
+        assert.equal(bad.length, 0, `untranslated: ${bad.join(' ')} in: ${tx}`);
+      }
+      for (const x of a.doshas) assert.ok(doshaText(x.key).length > 50, x.key);
+    }
+    assert.ok(section('dasha').includes('अंतर्दशा'));
+  } finally { setLang('en'); }
 });
 
 console.log(`\n${passed} tests passed`);
