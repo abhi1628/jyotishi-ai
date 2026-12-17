@@ -221,3 +221,10 @@ export const REMEDIES_HI = {
 };
 
 export const KAAL_SARP_NAMES_HI = ['अनंत', 'कुलिक', 'वासुकि', 'शंखपाल', 'पद्म', 'महापद्म', 'तक्षक', 'कर्कोटक', 'शंखचूड़', 'घातक', 'विषधर', 'शेषनाग'];
+
+// Panchang and nakshatra details in Hindi (same order as data.js).
+export const NAK_DEITY_HI = ['अश्विनी कुमार', 'यम', 'अग्नि', 'ब्रह्मा', 'सोम', 'रुद्र', 'अदिति', 'बृहस्पति', 'नाग', 'पितर', 'भग', 'अर्यमा', 'सविता', 'विश्वकर्मा', 'वायु', 'इंद्र-अग्नि', 'मित्र', 'इंद्र', 'निऋति', 'आपः (जल)', 'विश्वेदेव', 'विष्णु', 'अष्ट वसु', 'वरुण', 'अज एकपाद', 'अहिर्बुध्न्य', 'पूषा'];
+export const YOGA_HI = { Vishkambha: 'विष्कुंभ', Priti: 'प्रीति', Ayushman: 'आयुष्मान', Saubhagya: 'सौभाग्य', Shobhana: 'शोभन', Atiganda: 'अतिगंड', Sukarma: 'सुकर्मा', Dhriti: 'धृति', Shula: 'शूल', Ganda: 'गंड', Vriddhi: 'वृद्धि', Dhruva: 'ध्रुव', Vyaghata: 'व्याघात', Harshana: 'हर्षण', Vajra: 'वज्र', Siddhi: 'सिद्धि', Vyatipata: 'व्यतीपात', Variyan: 'वरीयान', Parigha: 'परिघ', Shiva: 'शिव', Siddha: 'सिद्ध', Sadhya: 'साध्य', Shubha: 'शुभ', Shukla: 'शुक्ल', Brahma: 'ब्रह्म', Indra: 'इंद्र', Vaidhriti: 'वैधृति' };
+export const KARANA_HI = { Bava: 'बव', Balava: 'बालव', Kaulava: 'कौलव', Taitila: 'तैतिल', Garaja: 'गर', Vanija: 'वणिज', Vishti: 'विष्टि (भद्रा)', Kimstughna: 'किंस्तुघ्न', Shakuni: 'शकुनि', Chatushpada: 'चतुष्पद', Naga: 'नाग' };
+export const GANA_HI = { Deva: 'देव', Manushya: 'मनुष्य', Rakshasa: 'राक्षस' };
+export const NADI_HI = { Adi: 'आदि', Madhya: 'मध्य', Antya: 'अन्त्य' };

@@ -177,7 +177,7 @@ export function houseEffects(k, strength, fn) {
     // Strong, well-placed planets deliver the good side; weak/afflicted ones the challenging side.
     const leaning = st.score >= 60 ? 'good' : st.score < 42 ? 'bad' : 'mixed';
     const owns = fn[p].owns && fn[p].owns.length
-      ? L(`Lord of house ${fn[p].owns.join(' & ')}`, `भाव ${fn[p].owns.join(' व ')} का स्वामी`)
+      ? L(`Lord of house ${fn[p].owns.join(' & ')}`, `${list(fn[p].owns.map(ord))} भाव का स्वामी`)
       : L(`Acts like its sign lord ${fn[p].dispositor}`, `अपनी राशि के स्वामी ${pn(fn[p].dispositor)} जैसा फल देता है`);
     return { planet: p, house: P.house, sign: P.sign, good, bad, leaning, owns, nature: fn[p].nature, strength: st };
   });
@@ -218,9 +218,9 @@ export function doshas(k, strength, now = new Date()) {
   const mangalHouses = [1, 2, 4, 7, 8, 12];
   const fromL = P.Mars.house, fromM = houseFrom(P.Moon.sign, P.Mars.sign), fromV = houseFrom(P.Venus.sign, P.Mars.sign);
   const refs = [];
-  if (mangalHouses.includes(fromL)) refs.push(L(`Lagna (house ${fromL})`, `लग्न (भाव ${fromL})`));
-  if (mangalHouses.includes(fromM)) refs.push(L(`Moon (house ${fromM})`, `चंद्र (भाव ${fromM})`));
-  if (mangalHouses.includes(fromV)) refs.push(L(`Venus (house ${fromV})`, `शुक्र (भाव ${fromV})`));
+  if (mangalHouses.includes(fromL)) refs.push(L(`Lagna (house ${fromL})`, `लग्न (${house(fromL)})`));
+  if (mangalHouses.includes(fromM)) refs.push(L(`Moon (house ${fromM})`, `चंद्र (${house(fromM)})`));
+  if (mangalHouses.includes(fromV)) refs.push(L(`Venus (house ${fromV})`, `शुक्र (${house(fromV)})`));
   const mname = L('Mangal Dosha (Manglik)', 'मंगल दोष (मांगलिक)');
   if (refs.length) {
     const cancel = [];
@@ -229,7 +229,7 @@ export function doshas(k, strength, now = new Date()) {
     if (['Leo', 'Aquarius'].includes(ms)) cancel.push(L('Mars in Leo or Aquarius', 'मंगल सिंह या कुंभ में'));
     if (P.Mars.sign === P.Jupiter.sign || aspectsOn(k, P.Mars.sign).includes('Jupiter')) cancel.push(L('Jupiter conjoins or aspects Mars', 'गुरु मंगल के साथ है या उसे देखते हैं'));
     if (fromL === 2 && ['Gemini', 'Virgo'].includes(ms)) cancel.push(L('Mars in 2nd in a Mercury sign', 'दूसरे भाव में बुध की राशि में मंगल'));
-    if (fromL === 12 && ['Taurus', 'Libra'].includes(ms)) cancel.push(L('Mars in 12th in a Venus sign', '12वें भाव में शुक्र की राशि में मंगल'));
+    if (fromL === 12 && ['Taurus', 'Libra'].includes(ms)) cancel.push(L('Mars in 12th in a Venus sign', 'बारहवें भाव में शुक्र की राशि में मंगल'));
     if (fromL === 4 && ['Aries', 'Scorpio'].includes(ms)) cancel.push(L('Mars in 4th in own sign', 'चौथे भाव में स्वराशि का मंगल'));
     if (fromL === 7 && ['Cancer', 'Capricorn'].includes(ms)) cancel.push(L('Mars in 7th in Cancer/Capricorn', 'सातवें भाव में कर्क/मकर का मंगल'));
     if (fromL === 8 && ['Sagittarius', 'Pisces'].includes(ms)) cancel.push(L('Mars in 8th in a Jupiter sign', 'आठवें भाव में गुरु की राशि में मंगल'));
@@ -245,7 +245,7 @@ export function doshas(k, strength, now = new Date()) {
         ['प्रतिदिन हनुमान चालीसा पढ़ें और मंगलवार को हनुमान मंदिर जाएँ', '40 दिनों में 10,000 बार मंगल बीज मंत्र: ॐ क्रां क्रीं क्रौं सः भौमाय नमः', 'दोष प्रबल हो तो विवाह से पहले कुंभ विवाह या मंगल शांति पूजा', 'मंगलवार को लाल मसूर दाल और गुड़ का दान']),
     });
   } else {
-    out.push({ key: 'mangal', name: mname, present: false, detail: L('Mars is not in 1, 2, 4, 7, 8 or 12 from Lagna, Moon or Venus.', 'मंगल लग्न, चंद्र या शुक्र से 1, 2, 4, 7, 8 या 12वें भाव में नहीं है।') });
+    out.push({ key: 'mangal', name: mname, present: false, detail: L('Mars is not in 1, 2, 4, 7, 8 or 12 from Lagna, Moon or Venus.', 'मंगल लग्न, चंद्र या शुक्र से 1, 2, 4, 7, 8 या बारहवें भाव में नहीं है।') });
   }
 
   // Kaal Sarp: all 7 planets on one side of the Rahu-Ketu axis
@@ -258,7 +258,7 @@ export function doshas(k, strength, now = new Date()) {
     out.push({
       key: 'kaalsarp', name: L(`Kaal Sarp Dosha (${type})`, `काल सर्प दोष (${type})`), present: true, severity: full ? 'Full' : 'Partial',
       detail: L(`All seven planets are hemmed between Rahu (house ${P.Rahu.house}) and Ketu (house ${P.Ketu.house}). Life tends to move in sudden swings, with efforts sometimes blocked until the nodes are pacified; results improve markedly after the mid-30s. ${type} Kaal Sarp especially affects the matters of houses ${P.Rahu.house} and ${P.Ketu.house}.`,
-        `सातों ग्रह राहु (भाव ${P.Rahu.house}) और केतु (भाव ${P.Ketu.house}) के बीच घिरे हैं। जीवन में अचानक उतार-चढ़ाव आते हैं और कभी-कभी प्रयास अटक जाते हैं; 35 वर्ष के बाद परिणाम काफ़ी सुधरते हैं। ${type} काल सर्प विशेष रूप से भाव ${P.Rahu.house} और ${P.Ketu.house} के विषयों को प्रभावित करता है।`),
+        `सातों ग्रह राहु (${house(P.Rahu.house)}) और केतु (${house(P.Ketu.house)}) के बीच घिरे हैं। जीवन में अचानक उतार-चढ़ाव आते हैं और कभी-कभी प्रयास अटक जाते हैं; 35 वर्ष के बाद परिणाम काफ़ी सुधरते हैं। ${type} काल सर्प विशेष रूप से ${house(P.Rahu.house)} और ${house(P.Ketu.house)} के विषयों को प्रभावित करता है।`),
       remedies: L(['Kaal Sarp shanti puja at Trimbakeshwar (Nashik) or Ujjain, especially on Nag Panchami', 'Maha Mrityunjaya mantra daily (108 times)', 'Rahu and Ketu beej mantras', 'Offer milk on a Shivling on Mondays; worship of Nag Devta'],
         ['त्र्यंबकेश्वर (नासिक) या उज्जैन में काल सर्प शांति पूजा, विशेषकर नाग पंचमी पर', 'प्रतिदिन महामृत्युंजय मंत्र (108 बार)', 'राहु और केतु के बीज मंत्र', 'सोमवार को शिवलिंग पर दूध चढ़ाएँ; नाग देवता की पूजा']),
     });
@@ -273,18 +273,18 @@ export function doshas(k, strength, now = new Date()) {
   if (conjSun.length) pitra.push(L(`Sun (karaka for father and ancestors) is conjunct ${conjSun.join(' & ')}`, `सूर्य (पिता और पूर्वजों का कारक) ${plist(conjSun)} के साथ है`));
   const ninth = (lg + 8) % 12;
   const in9 = afflictors.filter((x) => P[x].sign === ninth);
-  if (in9.length) pitra.push(L(`${in9.join(' & ')} in the 9th house of ancestors`, `पूर्वजों के 9वें भाव में ${plist(in9)}`));
+  if (in9.length) pitra.push(L(`${in9.join(' & ')} in the 9th house of ancestors`, `पूर्वजों के नौवें भाव में ${plist(in9)}`));
   const lord9 = SIGN_LORD[ninth];
-  if (DUSTHANA.includes(P[lord9].house) && afflictors.some((x) => P[x].sign === P[lord9].sign)) pitra.push(L(`9th lord ${lord9} is in house ${P[lord9].house} with a malefic`, `नवमेश ${pn(lord9)} भाव ${P[lord9].house} में पाप ग्रह के साथ है`));
+  if (DUSTHANA.includes(P[lord9].house) && afflictors.some((x) => P[x].sign === P[lord9].sign)) pitra.push(L(`9th lord ${lord9} is in house ${P[lord9].house} with a malefic`, `नवमेश ${pn(lord9)} ${house(P[lord9].house)} में पाप ग्रह के साथ है`));
   if (afflictors.filter((x) => aspectsOn(k, P.Sun.sign).includes(x)).length >= 2) pitra.push(L('Sun is aspected by two of Saturn/Rahu/Ketu', 'सूर्य पर शनि/राहु/केतु में से दो की दृष्टि है'));
-  if (P.Sun.house === 9 && (P.Saturn.sign === ninth || aspectsOn(k, ninth).includes('Saturn'))) pitra.push(L('Sun in 9th influenced by Saturn', '9वें भाव में सूर्य पर शनि का प्रभाव'));
+  if (P.Sun.house === 9 && (P.Saturn.sign === ninth || aspectsOn(k, ninth).includes('Saturn'))) pitra.push(L('Sun in 9th influenced by Saturn', 'नौवें भाव में सूर्य पर शनि का प्रभाव'));
   out.push(pitra.length ? {
     key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: true, severity: pitra.length >= 2 ? 'High' : 'Medium',
     detail: L(`Indicates unresolved ancestral karma (Pitru rina): ${pitra.join('; ')}. It can show as obstacles in progeny, family harmony, career growth or blessings that come late despite effort.`,
       `पूर्वजों के अधूरे कर्म (पितृ ऋण) का संकेत: ${pitra.join('; ')}। यह संतान, पारिवारिक सौहार्द, करियर की उन्नति में बाधा या मेहनत के बावजूद देर से मिलने वाले फल के रूप में दिख सकता है।`),
     remedies: L(['Perform Shraddh and Tarpan for ancestors every year during Pitru Paksha', 'Narayan Bali / Tripindi Shraddh at Gaya, Trimbakeshwar or Haridwar', 'Feed crows, cows and dogs, and offer food to Brahmins on Amavasya', 'Offer water to a Peepal tree on Saturdays and light a lamp', 'Recite Pitra Gayatri or Pitru Stotra; respect and serve elders of the family'],
       ['हर वर्ष पितृ पक्ष में पूर्वजों का श्राद्ध और तर्पण करें', 'गया, त्र्यंबकेश्वर या हरिद्वार में नारायण बलि / त्रिपिंडी श्राद्ध', 'अमावस्या पर कौओं, गायों और कुत्तों को भोजन दें और ब्राह्मण भोजन कराएँ', 'शनिवार को पीपल को जल चढ़ाएँ और दीपक जलाएँ', 'पितृ गायत्री या पितृ स्तोत्र पढ़ें; परिवार के बड़ों का सम्मान और सेवा करें']),
-  } : { key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: false, detail: L('Sun and the 9th house are free from Rahu, Ketu and Saturn affliction.', 'सूर्य और 9वाँ भाव राहु, केतु और शनि के प्रभाव से मुक्त हैं।') });
+  } : { key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: false, detail: L('Sun and the 9th house are free from Rahu, Ketu and Saturn affliction.', 'सूर्य और नौवाँ भाव राहु, केतु और शनि के प्रभाव से मुक्त हैं।') });
 
   // Grahan dosha
   const grahan = [];
@@ -359,7 +359,7 @@ export function doshas(k, strength, now = new Date()) {
 // phase keys: rising, peak, setting, kantak, ashtama
 export const PHASE_NAME = {
   rising: ['Sade Sati (rising phase)', 'साढ़े साती (आरंभ चरण)'], peak: ['Sade Sati (peak phase)', 'साढ़े साती (चरम चरण)'], setting: ['Sade Sati (setting phase)', 'साढ़े साती (अंतिम चरण)'],
-  kantak: ['Kantak Shani / Dhaiya (4th)', 'कंटक शनि / ढैय्या (4था)'], ashtama: ['Ashtama Shani / Dhaiya (8th)', 'अष्टम शनि / ढैय्या (8वाँ)'],
+  kantak: ['Kantak Shani / Dhaiya (4th)', 'कंटक शनि / ढैय्या (चौथा)'], ashtama: ['Ashtama Shani / Dhaiya (8th)', 'अष्टम शनि / ढैय्या (आठवाँ)'],
 };
 export const phaseName = (p) => L(PHASE_NAME[p][0], PHASE_NAME[p][1]);
 export function saturnTimeline(k, from, years = 90) {
@@ -459,18 +459,18 @@ export function yogas(k, strength, fn) {
   for (const p of SEVEN) if (strength[p].neechaBhanga) add('Neecha Bhanga Raja Yoga', L('Neecha Bhanga Raja Yoga', 'नीचभंग राजयोग'), L(`${p} is debilitated but its debility is cancelled: initial struggles turn into notable success.`, `${pn(p)} नीच हैं पर उनकी नीचता भंग हो गई है: शुरुआती संघर्ष बाद में उल्लेखनीय सफलता में बदलता है।`));
   // Adhi yoga
   const adhi = ['Mercury', 'Jupiter', 'Venus'].filter((p) => [6, 7, 8].includes(houseFrom(P.Moon.sign, P[p].sign)));
-  if (adhi.length >= 2) add('Adhi Yoga', L('Adhi Yoga', 'अधि योग'), L(`${adhi.join(', ')} in the 6th/7th/8th from the Moon: leadership, comfort and victory over opponents.`, `चंद्रमा से 6/7/8वें में ${plist(adhi)}: नेतृत्व, सुख और विरोधियों पर विजय।`));
+  if (adhi.length >= 2) add('Adhi Yoga', L('Adhi Yoga', 'अधि योग'), L(`${adhi.join(', ')} in the 6th/7th/8th from the Moon: leadership, comfort and victory over opponents.`, `चंद्रमा से छठे, सातवें या आठवें भाव में ${plist(adhi)}: नेतृत्व, सुख और विरोधियों पर विजय।`));
   // Sunapha / Anapha / Durudhara
   const others = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
   const second = others.filter((p) => houseFrom(P.Moon.sign, P[p].sign) === 2);
   const twelfth = others.filter((p) => houseFrom(P.Moon.sign, P[p].sign) === 12);
   if (second.length && twelfth.length) add('Durudhara Yoga', L('Durudhara Yoga', 'दुरुधरा योग'), L(`Planets on both sides of the Moon (${second.join(', ')} / ${twelfth.join(', ')}): wealth, comforts and generosity.`, `चंद्रमा के दोनों ओर ग्रह (${plist(second)} / ${plist(twelfth)}): धन, सुख और उदारता।`));
   else if (second.length) add('Sunapha Yoga', L('Sunapha Yoga', 'सुनफा योग'), L(`${second.join(', ')} in 2nd from the Moon: self-earned wealth and good reputation.`, `चंद्रमा से दूसरे में ${plist(second)}: स्वयं कमाया धन और अच्छी प्रतिष्ठा।`));
-  else if (twelfth.length) add('Anapha Yoga', L('Anapha Yoga', 'अनफा योग'), L(`${twelfth.join(', ')} in 12th from the Moon: good health, character and comforts.`, `चंद्रमा से 12वें में ${plist(twelfth)}: अच्छा स्वास्थ्य, चरित्र और सुख।`));
+  else if (twelfth.length) add('Anapha Yoga', L('Anapha Yoga', 'अनफा योग'), L(`${twelfth.join(', ')} in 12th from the Moon: good health, character and comforts.`, `चंद्रमा से बारहवें में ${plist(twelfth)}: अच्छा स्वास्थ्य, चरित्र और सुख।`));
   // Amala
   const tenthFromL = (lg + 9) % 12;
   const in10 = Object.keys(P).filter((p) => P[p].sign === tenthFromL);
-  if (in10.length && in10.every((p) => NATURAL_BENEFICS.includes(p))) add('Amala Yoga', L('Amala Yoga', 'अमला योग'), L(`Only benefics (${in10.join(', ')}) in the 10th: spotless reputation and ethical career.`, `10वें भाव में केवल शुभ ग्रह (${plist(in10)}): बेदाग़ प्रतिष्ठा और नैतिक करियर।`));
+  if (in10.length && in10.every((p) => NATURAL_BENEFICS.includes(p))) add('Amala Yoga', L('Amala Yoga', 'अमला योग'), L(`Only benefics (${in10.join(', ')}) in the 10th: spotless reputation and ethical career.`, `दसवें भाव में केवल शुभ ग्रह (${plist(in10)}): बेदाग़ प्रतिष्ठा और नैतिक करियर।`));
   // Lakshmi yoga
   const l9 = lordOf(9);
   if ((KENDRA.includes(P[l9].house) || TRIKONA.includes(P[l9].house)) && ['Exalted', 'Own sign', 'Moolatrikona'].includes(strength[l9].dignity) && strength[lordOf(1)].score >= 55) {
@@ -483,7 +483,7 @@ export function yogas(k, strength, fn) {
   // Parivartana (exchange) among any lords
   for (let i = 0; i < SEVEN.length; i++) for (let j = i + 1; j < SEVEN.length; j++) {
     const a = SEVEN[i], b = SEVEN[j];
-    if (SIGN_LORD[P[a].sign] === b && SIGN_LORD[P[b].sign] === a) add('Parivartana Yoga', L('Parivartana Yoga', 'परिवर्तन योग'), L(`${a} and ${b} exchange signs (houses ${P[a].house} and ${P[b].house}): the two houses support each other strongly.`, `${pn(a)} और ${pn(b)} एक-दूसरे की राशि में हैं (भाव ${P[a].house} और ${P[b].house}): दोनों भाव एक-दूसरे को मज़बूत सहारा देते हैं।`));
+    if (SIGN_LORD[P[a].sign] === b && SIGN_LORD[P[b].sign] === a) add('Parivartana Yoga', L('Parivartana Yoga', 'परिवर्तन योग'), L(`${a} and ${b} exchange signs (houses ${P[a].house} and ${P[b].house}): the two houses support each other strongly.`, `${pn(a)} और ${pn(b)} एक-दूसरे की राशि में हैं (${house(P[a].house)} और ${house(P[b].house)}): दोनों भाव एक-दूसरे को मज़बूत सहारा देते हैं।`));
   }
   // Daridra-type caution: lagna lord in dusthana
   const ll = lordOf(1);
@@ -510,11 +510,11 @@ export function karmic(k, strength) {
   const h12 = k.houses[11];
   const firstKaraka = (p) => karaka(p).split(/,\s*/)[0];
   out.push({
-    title: L('12th house: losses, moksha and karmic debts', '12वाँ भाव: हानि, मोक्ष और कर्म-ऋण'),
+    title: L('12th house: losses, moksha and karmic debts', 'बारहवाँ भाव: हानि, मोक्ष और कर्म-ऋण'),
     text: h12.occupants.length
       ? L(`${h12.occupants.join(', ')} in the 12th: past-life debts connected with ${h12.occupants.map(firstKaraka).join(', ')} are settled through expenditure, charity or isolation. The 12th lord ${h12.lord} sits in house ${P[h12.lord].house}.`,
-        `12वें भाव में ${plist(h12.occupants)}: ${h12.occupants.map(firstKaraka).join(', ')} से जुड़े पिछले जन्म के ऋण ख़र्च, दान या एकांत से चुकते हैं। द्वादशेश ${pn(h12.lord)} भाव ${P[h12.lord].house} में हैं।`)
-      : L(`The 12th house is empty; its lord ${h12.lord} in house ${P[h12.lord].house} shows where you spend and release karma.`, `12वाँ भाव ख़ाली है; इसके स्वामी ${pn(h12.lord)} भाव ${P[h12.lord].house} में हैं, जो दिखाता है कि आप कहाँ ख़र्च करते हैं और कर्म से मुक्त होते हैं।`),
+        `बारहवें भाव में ${plist(h12.occupants)}: ${h12.occupants.map(firstKaraka).join(', ')} से जुड़े पिछले जन्म के ऋण ख़र्च, दान या एकांत से चुकते हैं। द्वादशेश ${pn(h12.lord)} ${house(P[h12.lord].house)} में हैं।`)
+      : L(`The 12th house is empty; its lord ${h12.lord} in house ${P[h12.lord].house} shows where you spend and release karma.`, `बारहवाँ भाव ख़ाली है; इसके स्वामी ${pn(h12.lord)} ${house(P[h12.lord].house)} में हैं, जो दिखाता है कि आप कहाँ ख़र्च करते हैं और कर्म से मुक्त होते हैं।`),
   });
 
   // 5th house: purva punya
@@ -522,8 +522,8 @@ export function karmic(k, strength) {
   const l5 = h5.lord;
   const good5 = strength[l5].score >= 55;
   out.push({
-    title: L('5th house: purva punya (merit from past lives)', '5वाँ भाव: पूर्व पुण्य (पिछले जन्मों का पुण्य)'),
-    text: L(`5th lord ${l5} is ${strength[l5].label.toLowerCase()} in house ${P[l5].house}${h5.occupants.length ? `, with ${h5.occupants.join(', ')} in the 5th` : ''}. `, `पंचमेश ${pn(l5)} भाव ${P[l5].house} में ${tv(strength[l5].label)} हैं${h5.occupants.length ? `, और 5वें भाव में ${plist(h5.occupants)} हैं` : ''}। `) +
+    title: L('5th house: purva punya (merit from past lives)', 'पाँचवाँ भाव: पूर्व पुण्य (पिछले जन्मों का पुण्य)'),
+    text: L(`5th lord ${l5} is ${strength[l5].label.toLowerCase()} in house ${P[l5].house}${h5.occupants.length ? `, with ${h5.occupants.join(', ')} in the 5th` : ''}. `, `पंचमेश ${pn(l5)} ${house(P[l5].house)} में ${tv(strength[l5].label)} हैं${h5.occupants.length ? `, और पाँचवें भाव में ${plist(h5.occupants)} हैं` : ''}। `) +
       (good5 ? L('You carry good merit from past lives, which shows as intelligence, children, mantra-siddhi and timely luck.', 'आप पिछले जन्मों का अच्छा पुण्य लेकर आए हैं, जो बुद्धि, संतान, मंत्र-सिद्धि और समय पर भाग्य के रूप में दिखता है।')
         : L('Past merit needs to be rebuilt: mantra japa, teaching others and charity for children strengthen this house.', 'पूर्व पुण्य को फिर से बनाना है: मंत्र जप, दूसरों को पढ़ाना और बच्चों के लिए दान इस भाव को मज़बूत करते हैं।')),
   });
@@ -531,14 +531,14 @@ export function karmic(k, strength) {
   // 9th house: dharma, ancestors
   const h9 = k.houses[8];
   out.push({
-    title: L('9th house: ancestors and dharma', '9वाँ भाव: पूर्वज और धर्म'),
+    title: L('9th house: ancestors and dharma', 'नौवाँ भाव: पूर्वज और धर्म'),
     text: L(`9th lord ${h9.lord} is in house ${P[h9.lord].house} (${strength[h9.lord].label.toLowerCase()}). ${h9.occupants.length ? `${h9.occupants.join(', ')} occupy the 9th. ` : ''}This shows blessings from father, guru and ancestors and how fortune flows to you.`,
-      `नवमेश ${pn(h9.lord)} भाव ${P[h9.lord].house} में (${tv(strength[h9.lord].label)}) हैं। ${h9.occupants.length ? `9वें भाव में ${plist(h9.occupants)} हैं। ` : ''}यह पिता, गुरु और पूर्वजों का आशीर्वाद और आप तक भाग्य कैसे पहुँचता है, यह दिखाता है।`),
+      `नवमेश ${pn(h9.lord)} ${house(P[h9.lord].house)} में (${tv(strength[h9.lord].label)}) हैं। ${h9.occupants.length ? `नौवें भाव में ${plist(h9.occupants)} हैं। ` : ''}यह पिता, गुरु और पूर्वजों का आशीर्वाद और आप तक भाग्य कैसे पहुँचता है, यह दिखाता है।`),
   });
 
   // Saturn: karmic debt area
   out.push({
-    title: L(`Saturn in house ${P.Saturn.house}: area of karmic homework`, `भाव ${P.Saturn.house} में शनि: कर्म का गृहकार्य`),
+    title: L(`Saturn in house ${P.Saturn.house}: area of karmic homework`, `${house(P.Saturn.house)} में शनि: कर्म का गृहकार्य`),
     text: L(`Saturn shows where past-life debts must be repaid with patience: matters of ${HOUSE_TOPICS[P.Saturn.house - 1]}. Delays here are lessons, not denials.`, `शनि दिखाते हैं कि पिछले जन्म के ऋण कहाँ धैर्य से चुकाने हैं: ${HOUSE_TOPICS_HI[P.Saturn.house - 1]} के मामले। यहाँ की देरी सबक है, इनकार नहीं।`),
   });
 
