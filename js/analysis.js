@@ -584,9 +584,10 @@ export function fastPlan(p, ageYears) {
 }
 
 // ---------------- Remedies for weak planets
-export function remedies(k, strength, fn) {
+export const ageAt = (k, now = new Date()) => (now - new Date(k.input.birthUtc)) / (365.2425 * 864e5);
+export function remedies(k, strength, fn, now = new Date()) {
   const out = [];
-  const age = (Date.now() - new Date(k.input.birthUtc).getTime()) / (365.2425 * 864e5);
+  const age = ageAt(k, now);
   for (const p of Object.keys(k.planets)) {
     const st = strength[p];
     const nature = fn[p].nature;
@@ -632,7 +633,8 @@ export function fullAnalysis(k, now = new Date()) {
     doshas: doshas(k, strength, now),
     yogas: yogas(k, strength, fn),
     karmic: karmic(k, strength),
-    remedies: remedies(k, strength, fn),
+    remedies: remedies(k, strength, fn, now),
+    ageYears: ageAt(k, now),
     lucky: luckyFactors(k, fn),
   };
 }

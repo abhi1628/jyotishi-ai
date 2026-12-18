@@ -136,13 +136,70 @@ test('Hindi reading is fully translated and every dosha has an explanation', () 
   } finally { setLang('en'); }
 });
 
-test('Fasting remedies say the exact day and count; no fasting for children', async () => {
-  const { fastPlan } = await import('../js/analysis.js');
+const { fastPlan, ageAt } = await import('../js/analysis.js');
+const NOW = new Date('2026-12-18');
+const readAll = (lang) => fixtures.map((f) => {
+  const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+  k.input.gender = 'male';
+  const a = fullAnalysis(k, NOW);
+  return { f, k, a, d: deepReading(k, a, NOW) };
+});
+
+test('Fasting remedies say the exact day and count; no fasting for children', () => {
   assert.match(fastPlan('Jupiter', 30), /^16 Thursdays in a row/);
   assert.match(fastPlan('Saturn', 30), /^19 Saturdays in a row/);
   assert.match(fastPlan('Moon', 8), /No fasting for a child under 12/);
   setLang('hi');
   try { assert.match(fastPlan('Jupiter', 30), /लगातार 16 गुरुवार/); } finally { setLang('en'); }
+});
+
+test('Reading rules: no Moon combustion, remedies only for planets that need them, clean gem advice', () => {
+  for (const lang of ['en', 'hi']) {
+    setLang(lang);
+    try {
+      for (const { f, k, a, d } of readAll()) {
+        const S = a.strength;
+        assert.equal(S.Moon.combust, false, `${f.name}: Moon must not be combust`);
+        assert.ok(!S.Moon.notes.some((n) => /combust|अस्त/.test(n)), `${f.name}: Moon combust note`);
+        for (const [p, s] of Object.entries(S)) {
+          assert.equal(s.label, s.score >= 65 ? 'Strong' : s.score >= 45 ? 'Moderate' : 'Weak', `${f.name} ${p} label`);
+        }
+        for (const r of a.remedies) {
+          const s = S[r.planet];
+          assert.ok(s.score < 45 || s.dignity === 'Debilitated' || (s.combust && s.score < 60), `${f.name}: remedy for strong ${r.planet} (${s.score})`);
+          // A "do not wear" line must not carry the conditional wording of the stone's name.
+          assert.ok(!/(Do NOT wear|न पहनें)/.test(r.gemAdvice) || !/(only after|केवल परीक्षण)/.test(r.gemAdvice), `${f.name}: garbled gem text ${r.gemAdvice}`);
+          assert.ok(!/\.\s*\./.test(r.gemAdvice), `${f.name}: double full stop`);
+          assert.match(r.fast, /\d+/, `${f.name}: fast without a count`);
+        }
+        const all = [...d.areas.flatMap((ar) => ar.remedies), ...d.shaap.map((x) => x.remedy), ...a.doshas.flatMap((x) => x.remedies || [])].join(' ');
+        assert.ok(!/(Thursday fasts|गुरुवार व्रत;|Chandrayana|चांद्रायण)/.test(all), `${f.name}: vague fasting advice`);
+        const h = d.areas.find((ar) => ar.id === 'health');
+        assert.equal(h.bodyMap.length, 9);
+        assert.ok(h.bodyMap.find((b) => b.planet === 'Sun').key);
+        const names = (h.bodyLead.match(/(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|सूर्य|चंद्र|मंगल|बुध|गुरु|शुक्र|शनि) \(/g) || []);
+        assert.equal(names.length, new Set(names).size, `${f.name}: a planet is repeated in the health lead`);
+        assert.ok(!/\d+(रे|वें|था|ठे)\b/.test(JSON.stringify(d.areas)), `${f.name}: digit ordinal in Hindi`);
+      }
+    } finally { setLang('en'); }
+  }
+});
+
+test('Reference chart (Jabalpur, 18 Dec 2017 22:18 IST) reads as checked by hand', () => {
+  const { utc, offsetMinutes } = localToUtc({ year: 2017, month: 12, day: 18, hour: 22, minute: 18, second: 0 }, 'Asia/Kolkata');
+  const k = buildKundli({ name: 'Ref', birthUtc: utc, lat: 23.1667, lon: 79.95, tz: 'Asia/Kolkata', offsetMinutes });
+  const a = fullAnalysis(k, NOW);
+  assert.equal(SIGNS[k.lagna.sign], 'Leo');
+  assert.deepEqual([k.panchang.tithi, k.panchang.yoga, k.panchang.karana, k.panchang.varaLord], ['Shukla Pratipada', 'Ganda', 'Kimstughna', 'Moon']);
+  assert.equal(k.dasha.balance.lord, 'Ketu');
+  assert.ok(Math.abs(k.dasha.balance.years - 3.065) < 0.01);
+  const present = Object.fromEntries(a.doshas.filter((x) => x.present).map((x) => [x.key, x.severity]));
+  assert.equal(present.kaalsarp, 'Full');
+  assert.ok(present.pitra && present.vish && present.gandmool);
+  assert.ok(a.ageYears > 8 && a.ageYears < 10);
+  assert.equal(a.remedies.find((r) => r.planet === 'Venus'), undefined, 'Venus (strong, lightly combust) needs no remedy');
+  assert.match(a.remedies.find((r) => r.planet === 'Jupiter').fast, /No fasting for a child/);
+  assert.match(a.remedies.find((r) => r.planet === 'Saturn').gemAdvice, /^Do NOT wear Blue sapphire/);
 });
 
 console.log(`\n${passed} tests passed`);
