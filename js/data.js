@@ -55,7 +55,8 @@ export const FRIENDS = {
   Ketu: { f: ['Mars', 'Venus', 'Saturn'], n: ['Mercury', 'Jupiter'], e: ['Sun', 'Moon'] },
 };
 
-export const COMBUST_ORB = { Moon: 12, Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
+// The Moon is not treated as combust: its closeness to the Sun is already scored as a waning/dark Moon (paksha bala).
+export const COMBUST_ORB = { Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
 export const COMBUST_ORB_RETRO = { Mercury: 12, Venus: 8 };
 // Special graha drishti (counted inclusively, 7th is common to all).
 export const ASPECTS = { Sun: [7], Moon: [7], Mercury: [7], Venus: [7], Mars: [4, 7, 8], Jupiter: [5, 7, 9], Saturn: [3, 7, 10], Rahu: [5, 7, 9], Ketu: [5, 7, 9] };

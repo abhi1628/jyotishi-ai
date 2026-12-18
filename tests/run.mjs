@@ -136,4 +136,13 @@ test('Hindi reading is fully translated and every dosha has an explanation', () 
   } finally { setLang('en'); }
 });
 
+test('Fasting remedies say the exact day and count; no fasting for children', async () => {
+  const { fastPlan } = await import('../js/analysis.js');
+  assert.match(fastPlan('Jupiter', 30), /^16 Thursdays in a row/);
+  assert.match(fastPlan('Saturn', 30), /^19 Saturdays in a row/);
+  assert.match(fastPlan('Moon', 8), /No fasting for a child under 12/);
+  setLang('hi');
+  try { assert.match(fastPlan('Jupiter', 30), /लगातार 16 गुरुवार/); } finally { setLang('en'); }
+});
+
 console.log(`\n${passed} tests passed`);

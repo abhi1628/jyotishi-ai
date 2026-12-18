@@ -327,7 +327,7 @@ export function lifeAreas(k, a, now = new Date()) {
       transits: age < 60 ? doubleTransit(k, 7, futureFrom, 10).slice(0, 4) : [],
       remedies: [
         ...weakRemedies(a, [l7, karaka]),
-        gender === 'female' ? L('Thursday fasts and Guru mantra; offer yellow flowers to Lord Vishnu; Katyayani mantra for timely marriage.', 'गुरुवार व्रत और गुरु मंत्र; भगवान विष्णु को पीले फूल अर्पित करें; समय पर विवाह के लिए कात्यायनी मंत्र।') : L('Friday Lakshmi puja, respect towards women, Venus mantra; Shiva-Parvati puja for harmony.', 'शुक्रवार को लक्ष्मी पूजा, स्त्रियों का सम्मान, शुक्र मंत्र; सामंजस्य के लिए शिव-पार्वती पूजा।'),
+        gender === 'female' ? L('Fast on 16 Thursdays in a row (see the Jupiter fasting plan under remedies) and chant the Guru mantra; offer yellow flowers to Lord Vishnu; Katyayani mantra for timely marriage.', 'लगातार 16 गुरुवार का व्रत (विधि नीचे गुरु के उपाय में) और गुरु मंत्र; भगवान विष्णु को पीले फूल अर्पित करें; समय पर विवाह के लिए कात्यायनी मंत्र।') : L('Friday Lakshmi puja, respect towards women, Venus mantra; Shiva-Parvati puja for harmony.', 'शुक्रवार को लक्ष्मी पूजा, स्त्रियों का सम्मान, शुक्र मंत्र; सामंजस्य के लिए शिव-पार्वती पूजा।'),
         ...(delayScore >= 2 ? [L('For delay caused by Saturn: Shani mantra on Saturdays, donate black sesame and oil; Parvati Swayamvara mantra (for women) or Gauri-Shankar worship.', 'शनि से देरी के लिए: शनिवार को शनि मंत्र, काले तिल और तेल का दान; पार्वती स्वयंवर मंत्र (स्त्रियों के लिए) या गौरी-शंकर पूजा।')] : []),
         ...(mangal && !/cancel/i.test(mangal.severity) ? [L('For Mangal dosha: Mangal shanti puja and Hanuman Chalisa on Tuesdays.', 'मंगल दोष के लिए: मंगल शांति पूजा और मंगलवार को हनुमान चालीसा।')] : []),
       ],
@@ -352,7 +352,7 @@ export function lifeAreas(k, a, now = new Date()) {
         `पाँचवाँ भाव (${sn(hs(5))}) और उसके स्वामी ${pn(l5)} संतान दिखाते हैं; गुरु स्वाभाविक कारक हैं। सप्तांश (D7) में लग्न ${sn(k.lagna.vargas.D7)} है और गुरु ${sn(P.Jupiter.vargas.D7)} में हैं।`),
       plus: n5.plus, minus: n5.minus, delays,
       timing: timingWindows(k, significators(k, [5], ['Jupiter']), new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 22 * YEAR)), 20),
-      remedies: [...weakRemedies(a, [l5, 'Jupiter']), L('Santan Gopal mantra (Om Devaki Sut Govind...) daily; Thursday fasts; serve children and donate to schools.', 'प्रतिदिन संतान गोपाल मंत्र (ॐ देवकीसुत गोविंद...); गुरुवार व्रत; बच्चों की सेवा और विद्यालयों में दान।'), ...(shaaps.map((s) => s.remedy))],
+      remedies: [...weakRemedies(a, [l5, 'Jupiter']), L('Santan Gopal mantra (Om Devaki Sut Govind...) daily; fast on 16 Thursdays in a row; serve children and donate to schools.', 'प्रतिदिन संतान गोपाल मंत्र (ॐ देवकीसुत गोविंद...); लगातार 16 गुरुवार का व्रत; बच्चों की सेवा और विद्यालयों में दान।'), ...(shaaps.map((s) => s.remedy))],
     });
   }
 
@@ -364,7 +364,20 @@ export function lifeAreas(k, a, now = new Date()) {
     const fighters = [...n6.plus, ...n6.minus].filter((x) => x.kind === 'occ' && ['Saturn', 'Mars', 'Rahu', 'Ketu', 'Sun'].includes(x.planet))
       .map((x) => ({ ...x, t: x.t + L(' (fights disease)', ' (रोग से लड़ता है)'), why: L('Harsh planets in the 6th house of disease and enemies fight those troubles, giving good immunity and the grit to recover.', 'रोग और शत्रु के छठे भाव में कठोर ग्रह उन परेशानियों से लड़ते हैं, जिससे अच्छी रोग-प्रतिरोधक क्षमता और जल्दी ठीक होने का दम मिलता है।') }));
     areas.push({
-      id: 'health', houses: [1, 6, 8], karakas: [], icon: '🌿', title: L('Health & vitality', 'स्वास्थ्य और जीवन-शक्ति'), score, verdict: verdict(score),
+      id: 'health', houses: [1, 6, 8], karakas: [], icon: '🌿',
+      bodyLead: (() => {
+        const roles = {};
+        const add = (p, en, hi) => { (roles[p] ||= []).push(L(en, hi)); };
+        add('Sun', 'natural significator of health and vitality', 'स्वास्थ्य और जीवन-शक्ति के स्वाभाविक कारक');
+        add(lordOf(k, 1), 'your Lagna lord, the body itself', 'लग्नेश, स्वयं शरीर');
+        add(lordOf(k, 6), '6th lord, illness', 'छठे भाव के स्वामी, रोग');
+        add(lordOf(k, 8), '8th lord, chronic or sudden problems', 'आठवें भाव के स्वामी, पुराने या अचानक रोग');
+        const items = Object.entries(roles).map(([p, r]) => `${pn(p)} (${r.join(L('; ', '; '))})`);
+        return L(`Main health planets in your chart: ${list(items)}, marked ★ below. The table shows which body parts each planet governs and how strong it is for you; take extra care of the parts ruled by weak planets.`,
+          `आपकी कुंडली में स्वास्थ्य के मुख्य ग्रह: ${list(items)}, जिन्हें नीचे ★ से दिखाया गया है। तालिका दिखाती है कि कौन-सा ग्रह शरीर के किन अंगों का स्वामी है और आपके लिए कितना बलवान है; निर्बल ग्रहों के अंगों का विशेष ध्यान रखें।`);
+      })(),
+      bodyMap: ORDER.map((p) => ({ planet: p, parts: body(p), label: S[p].label, score: S[p].score, house: P[p].house, area: signBody(P[p].sign),
+        key: p === 'Sun' || [lordOf(k, 1), lordOf(k, 6), lordOf(k, 8)].includes(p) })), title: L('Health & vitality', 'स्वास्थ्य और जीवन-शक्ति'), score, verdict: verdict(score),
       summary: L(`Lagna ${SIGNS[k.lagna.sign]} governs the ${SIGN_BODY[k.lagna.sign]}; the 6th house ${SIGNS[hs(6)]} (${SIGN_BODY[hs(6)]}) shows where illness tends to arise. ${weakBody.length ? `Areas to watch from weak or afflicted planets: ${weakBody.map((p) => `${p} (${PLANET_BODY[p]})`).join('; ')}.` : 'No planet is severely afflicted, a good sign for constitution.'}`,
         `लग्न ${sn(k.lagna.sign)} ${signBody(k.lagna.sign)} का स्वामी है; छठा भाव ${sn(hs(6))} (${signBody(hs(6))}) दिखाता है कि रोग कहाँ से उठ सकते हैं। ${weakBody.length ? `कमज़ोर या पीड़ित ग्रहों से ध्यान देने योग्य अंग: ${weakBody.map((p) => `${pn(p)} (${body(p)})`).join('; ')}।` : 'कोई ग्रह गंभीर रूप से पीड़ित नहीं है, जो अच्छी शारीरिक बनावट का संकेत है।'}`),
       plus: [...n1.plus, ...fighters], minus: [...n1.minus, ...n8.minus.filter((x) => x.kind !== 'lord')],

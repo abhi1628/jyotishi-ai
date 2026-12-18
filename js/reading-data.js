@@ -78,7 +78,7 @@ export const SHAAP = {
   Moon: { name: 'Matru Shaap (curse from mother\'s line)', remedy: 'Serve and seek blessings of the mother and elderly women, Setu snan / Rameshwaram puja, donate milk and silver, recite Durga or Shiva stotras on Mondays.' },
   Mars: { name: 'Bhratru Shaap (curse from brothers / paternal relatives)', remedy: 'Harivansh Purana katha, Hanuman worship on Tuesdays, reconcile with siblings and cousins, donate red lentils and blood, plant trees.' },
   Mercury: { name: 'Matula Shaap (curse from maternal uncle\'s side)', remedy: 'Vishnu worship, digging a well or donating water, serving maternal relatives, Vishnu Sahasranama, feeding green fodder to cows.' },
-  Jupiter: { name: 'Brahma Shaap (curse of a teacher or Brahmin)', remedy: 'Serve teachers and priests, donate books and yellow items on Thursdays, Guru mantra japa, Chandrayana vrata as per tradition.' },
+  Jupiter: { name: 'Brahma Shaap (curse of a teacher or Brahmin)', remedy: 'Serve teachers and priests, donate books and yellow items on Thursdays, Guru mantra japa, and a fast on 16 Thursdays in a row.' },
   Venus: { name: 'Patni Shaap (curse related to wife / women)', remedy: 'Kanya daan or helping a girl\'s marriage, Lakshmi puja on Fridays, donating clothes, jewellery and cows; respect towards women.' },
   Saturn: { name: 'Preta Shaap (unsettled ancestor spirit)', remedy: 'Rudrabhishek, Narayan Bali / Tripindi Shraddh, Gayatri japa, feeding the poor, black sesame offerings on Saturdays.' },
   Rahu: { name: 'Sarpa Shaap (curse of serpents)', remedy: 'Naga pratishtha or Sarpa samskara (e.g. at Kukke Subramanya), Nag Panchami puja, Kaal Sarp / Rahu shanti, donating a silver snake image.' },

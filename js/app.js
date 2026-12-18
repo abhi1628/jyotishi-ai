@@ -399,6 +399,7 @@ function lifeSec(d) {
         ${ar.plus.length ? `<div><h4 class="good">${L('Supporting factors', 'सहायक कारक')}</h4><ul class="factors">${ar.plus.map(factor).join('')}</ul></div>` : ''}
         ${ar.minus.length ? `<div><h4 class="bad">${L('Challenging factors', 'चुनौतीपूर्ण कारक')}</h4><ul class="factors">${ar.minus.map(factor).join('')}</ul></div>` : ''}
       </div>
+      ${ar.bodyMap ? `<h4>${L('Which planet governs which body part', 'कौन-सा ग्रह शरीर के किस अंग का स्वामी है')}</h4><p>${esc(ar.bodyLead)}</p><div class="scroll"><table class="bodymap"><thead><tr><th>${L('Planet', 'ग्रह')}</th><th>${L('Governs', 'शरीर के अंग')}</th><th>${L('In your chart', 'आपकी कुंडली में')}</th></tr></thead><tbody>${ar.bodyMap.map((b) => `<tr class="${b.key ? 'key' : ''}"><td><b>${pn(b.planet)}</b>${b.key ? ' ★' : ''}</td><td>${esc(b.parts)}</td><td>${badge(b.label)} ${b.score}/100 · ${L(`in the ${ord(b.house)} house (sign's body area: ${esc(b.area)})`, `${house(b.house)} में (राशि का अंग: ${esc(b.area)})`)}${b.label === 'Weak' ? `<span class="why">${L('Give extra care to these body parts.', 'इन अंगों का विशेष ध्यान रखें।')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? L('Delay analysis: why it may come late', 'देरी का विश्लेषण: यह देर से क्यों आ सकता है') : L('Watch-outs', 'सावधानियाँ')}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${ar.timing.length ? `<h4>${ar.id === 'health' ? L('Periods needing health care', 'स्वास्थ्य पर ध्यान देने का समय') : L('Favourable periods (dasha) that activate this area', 'अनुकूल समय (दशा) जो इस क्षेत्र को सक्रिय करते हैं')}</h4>${firstTiming ? `<p class="dasha-note">${dashaShort()}</p>` : `<details class="dasha-note"><summary>ⓘ ${L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?')}</summary>${dashaShort()}</details>`}<ul class="factors">${ar.timing.map(period(ar)).join('')}</ul>` : ''}
       ${ar.note ? `<p class="hint">${esc(ar.note)}</p>` : ''}
@@ -443,7 +444,7 @@ function remedySec(k, a) {
         <li><b>${L('Mantra:', 'मंत्र:')}</b> ${esc(r.beej)} — ${L(`${r.count.toLocaleString()} times over 40 days (or 108 daily). Also: ${esc(r.vedic)}.`, `40 दिनों में ${r.count.toLocaleString('hi-IN')} बार (या प्रतिदिन 108)। साथ में: ${esc(r.vedic)}।`)}</li>
         <li><b>${L('Deity &amp; day:', 'देवता और दिन:')}</b> ${esc(r.deity)}, ${esc(r.day)}.</li>
         <li><b>${L('Daan (charity):', 'दान:')}</b> ${esc(r.daan)}.</li>
-        <li><b>${L('Fast:', 'व्रत:')}</b> ${esc(r.fast)}.</li>
+        <li><b>${L('Fast:', 'व्रत:')}</b> ${esc(r.fast)}</li>
         <li><b>${L('Gemstone:', 'रत्न:')}</b> ${esc(r.gemAdvice)}</li>
         <li><b>${L('Lifestyle:', 'जीवनशैली:')}</b> ${esc(r.lifestyle)}</li>
       </ul></article>`).join('') : `<p>${L('No planet is critically weak. Keep up general practices for your Lagna lord and current dasha lord.', 'कोई ग्रह बहुत कमज़ोर नहीं है। अपने लग्नेश और वर्तमान दशा-स्वामी के सामान्य उपाय करते रहें।')}</p>`}

@@ -554,24 +554,55 @@ export function karmic(k, strength) {
   return { items: out, atmakaraka: ak };
 }
 
+
+// Exact fasting plan: which weekday, how many in a row, what to eat, how to finish.
+const VRAT = {
+  Sun: [12, 'one meal before sunset with wheat and jaggery, no salt', 'सूर्यास्त से पहले एक समय भोजन, गेहूँ और गुड़, बिना नमक'],
+  Moon: [16, 'one meal in the evening with rice, milk or kheer, no salt', 'शाम को एक समय भोजन, चावल, दूध या खीर, बिना नमक'],
+  Mars: [21, 'one meal with wheat and jaggery, no salt', 'एक समय भोजन, गेहूँ और गुड़, बिना नमक'],
+  Mercury: [21, 'one meal with green moong, no salt', 'एक समय भोजन, हरी मूंग, बिना नमक'],
+  Jupiter: [16, 'one meal of yellow food (chana dal, besan, banana), no salt', 'एक समय पीला भोजन (चने की दाल, बेसन, केला), बिना नमक'],
+  Venus: [21, 'one meal with rice, kheer or white sweets, nothing sour', 'एक समय भोजन, चावल, खीर या सफ़ेद मिठाई, खट्टा नहीं'],
+  Saturn: [19, 'one meal after sunset with urad or black-sesame khichdi, no salt', 'सूर्यास्त के बाद एक समय भोजन, उड़द या काले तिल की खिचड़ी, बिना नमक'],
+  Rahu: [18, 'one meal after sunset, no salt', 'सूर्यास्त के बाद एक समय भोजन, बिना नमक'],
+  Ketu: [18, 'one meal, no salt, after Ganesh puja', 'गणेश पूजा के बाद एक समय भोजन, बिना नमक'],
+};
+const DAY_EN = { रविवार: 'Sunday', सोमवार: 'Monday', मंगलवार: 'Tuesday', बुधवार: 'Wednesday', गुरुवार: 'Thursday', शुक्रवार: 'Friday', शनिवार: 'Saturday' };
+const DAY_OF = { Sun: 'Sunday', Moon: 'Monday', Mars: 'Tuesday', Mercury: 'Wednesday', Jupiter: 'Thursday', Venus: 'Friday', Saturn: 'Saturday', Rahu: 'Saturday', Ketu: 'Tuesday' };
+const DAY_HI = Object.fromEntries(Object.entries(DAY_EN).map(([h, e]) => [e, h]));
+export const fastCount = (p) => VRAT[p][0];
+export const fastDay = (p) => L(DAY_OF[p], DAY_HI[DAY_OF[p]]);
+// ageYears: age today. Children under 12 do not fast.
+export function fastPlan(p, ageYears) {
+  const [n, en, hi] = VRAT[p]; const d = DAY_OF[p], dh = DAY_HI[d];
+  if (ageYears !== undefined && ageYears < 12) {
+    return L(`No fasting for a child under 12. Instead, on ${n} ${d}s in a row a parent can have the child give ${p}'s daan with their own hand and listen to (or say) the mantra 11 times. A parent may also keep the ${d} fast on the child's behalf.`,
+      `12 वर्ष से कम उम्र के बच्चे से व्रत न रखवाएँ। इसके बजाय लगातार ${n} ${dh} को माता-पिता बच्चे के हाथ से ${pn(p)} का दान करवाएँ और उसे मंत्र 11 बार सुनाएँ या बुलवाएँ। चाहें तो माता-पिता बच्चे की ओर से ${dh} का व्रत रख सकते हैं।`);
+  }
+  return L(`${n} ${d}s in a row. Start on the first ${d} of the Shukla Paksha (waxing Moon). On each ${d}: ${en}; fruit, milk and water are allowed during the day. If a ${d} is missed (illness, travel, periods), add one more at the end. After the last fast, do the udyapan: feed a priest or needy people and donate ${p}'s items. Skip fasting if pregnant, diabetic, unwell or elderly; do the mantra and daan instead.`,
+    `लगातार ${n} ${dh}। शुक्ल पक्ष के पहले ${dh} से शुरू करें। हर ${dh} को: ${hi}; दिन में फल, दूध और पानी ले सकते हैं। कोई ${dh} छूट जाए (बीमारी, यात्रा, मासिक धर्म), तो अंत में एक और जोड़ लें। आख़िरी व्रत के बाद उद्यापन करें: पुरोहित या ज़रूरतमंदों को भोजन कराएँ और ${pn(p)} की वस्तुएँ दान करें। गर्भावस्था, मधुमेह, बीमारी या बुढ़ापे में व्रत न रखें; केवल मंत्र और दान करें।`);
+}
+
 // ---------------- Remedies for weak planets
 export function remedies(k, strength, fn) {
   const out = [];
+  const age = (Date.now() - new Date(k.input.birthUtc).getTime()) / (365.2425 * 864e5);
   for (const p of Object.keys(k.planets)) {
     const st = strength[p];
     const nature = fn[p].nature;
-    const needs = st.score < 45 || st.combust || st.dignity === 'Debilitated';
+    const needs = st.score < 45 || (st.combust && st.score < 60) || st.dignity === 'Debilitated';
     if (!needs) continue;
     const r = remedyOf(p);
     const gemOk = ['Benefic', 'Yogakaraka'].includes(nature);
     out.push({
       planet: p, score: st.score, nature, reasons: st.neg,
       ...r,
+      fast: fastPlan(p, age),
       gemAdvice: gemOk
         ? L(`${r.gem} can be worn because ${p} is a functional ${nature.toLowerCase()} for your ascendant. Alternative: ${r.upratna}. Wear in ${r.metal.toLowerCase()} on the ${r.finger.toLowerCase()}, ${r.wear}, after energising with the mantra. Consult an astrologer before wearing.`,
           `${r.gem} पहना जा सकता है क्योंकि ${pn(p)} आपके लग्न के लिए ${tv(nature)} ग्रह हैं। विकल्प: ${r.upratna}। ${r.metal} में, ${r.finger} उंगली में, ${r.wear}, मंत्र से अभिमंत्रित करके पहनें। पहनने से पहले ज्योतिषी से सलाह लें।`)
-        : L(`Do NOT wear ${r.gem} for ${p}: it is functionally ${nature.toLowerCase()} for your ascendant and a gemstone would amplify its negative side. Rely on mantra, daan and lifestyle remedies instead.`,
-          `${pn(p)} के लिए ${r.gem} न पहनें: आपके लग्न के लिए यह ${tv(nature)} ग्रह है और रत्न इसके नकारात्मक पक्ष को बढ़ा देगा। इसके बजाय मंत्र, दान और जीवनशैली के उपाय करें।`),
+        : L(`Do NOT wear ${r.gem.split(':')[0]} for ${p}: it is functionally ${nature.toLowerCase()} for your ascendant and a gemstone would amplify its negative side. Rely on mantra, daan and lifestyle remedies instead.`,
+          `${pn(p)} के लिए ${r.gem.split(':')[0]} न पहनें: आपके लग्न के लिए यह ${tv(nature)} ग्रह है और रत्न इसके नकारात्मक पक्ष को बढ़ा देगा। इसके बजाय मंत्र, दान और जीवनशैली के उपाय करें।`),
     });
   }
   return out.sort((a, b) => a.score - b.score);
