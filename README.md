@@ -29,22 +29,25 @@ Enter name, date, time and place of birth, and get an astronomically precise sid
 
 ## What you get
 
+The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets & houses, Doshas, Yogas & karma, Dasha, Remedies, Tutorials), so nothing is buried in one long scroll. On a phone the tab bar stays at the top and scrolls sideways. *Print / PDF* still prints the full report.
+
 | Section | What it covers |
 | --- | --- |
-| **Overview** | Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
+| **Summary** | The D1 chart, Lagna, Rashi, nakshatra and running dasha at a glance, a **confidence score** (how far the Lagna, Navamsa Lagna and Moon nakshatra are from a boundary, in minutes of birth time), key insights and score tiles for every life area. Full birth details and panchang: Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
 | **Charts** | Rashi (D1), Navamsa (D9) and Chandra Kundli, in **North Indian or South Indian** style |
 | **The King** | Your Lagna lord as the chart's King: how strong it is, whether it can balance weak planets, which weak planets it directly oversees and which are its enemies |
 | **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each one has a 0–100 score, supporting and challenging factors, **delay analysis**, **timing** from upcoming dasha periods, and remedies |
+| **Health** | Which planet governs which body parts and how strong each is for you, plus **possible health tendencies with a likelihood %** built from weakness, combustion and links to the 6th/8th/12th houses (an indication, not a diagnosis) |
 | **Marriage detail** | 7th house, 7th lord, Venus or Jupiter (by gender), Navamsa, Mangal dosha, Saturn's influence, an estimate of when marriage is likely, and **Jupiter–Saturn double transit** windows |
 | **Planet effects** | Each of the nine grahas in its house, with good and challenging results weighted by its actual strength, plus dignity, functional nature for your ascendant, and the houses it rules |
 | **Conjunctions and aspects** | What each pair of planets in a house means (for example, Mars + Ketu as anger in the bloodline), and key aspects (for example, Jupiter's gaze restraining Rahu, Saturn's aspect on the Moon) |
 | **Doshas and curses** | Mangal (with classical cancellations), Kaal Sarp (12 named types), Pitra, Grahan, Guru Chandal, Shrapit, Angarak, Vish, Kemadruma, Gandmool, current **Sade Sati or Dhaiya** with dates; **Shaap** (Pitru, Matru, Bhratru, Matula, Brahma, Patni, Preta and Sarpa) from Brihat Parashara Hora Shastra |
 | **Yogas** | Gaja Kesari, Budhaditya, Pancha Mahapurusha, Raja, Dhana, Vipareeta Raja, Neecha Bhanga, Adhi, Sunapha, Anapha, Durudhara, Amala, Lakshmi, Saraswati, Parivartana and more |
 | **Past-life karma** | Rahu–Ketu axis, Ketu's sign, Atmakaraka and Karakamsa, 5th house (purva punya), 9th house (ancestors), 12th house, Saturn's karmic area, and the D60 shashtiamsa |
-| **Strength and remedies** | A transparent 0–100 strength index for each planet. For weak planets: beej mantra with japa count, deity, daan, fast, lifestyle, and **gemstone advice only when the planet is a functional benefic** for your ascendant |
+| **Remedies** | Each card says plainly **why the planet is good, neutral or a troublemaker for your Lagna** (which houses it owns) and therefore whether to *strengthen*, *support* or *calm (shanti)* it. Beej mantra with japa count, deity, daan, an **exact fasting plan** (weekday, how many in a row, food, udyapan; none for children under 12), lifestyle, and **gemstone advice only for functional benefics** |
 | **Vimshottari dasha** | Mahadashas and Antardashas with dates; the current period is highlighted |
 | **Divisional charts** | D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D30 and D60, in a table and as charts |
-| **Plain-language explanations** | Every section opens with "what does this mean?". Each chart, divisional chart and dosha says *what it is* and *why it matters*; every supporting or challenging factor says what it means for you; Mahadasha and Antardasha are explained with the running period in plain words; a glossary explains Lagna, bhava, nakshatra, combust, kendra and other terms |
+| **Tutorials** | All the "what does this mean?" explanations live in their own tab, so the report stays uncluttered; every ℹ️ link jumps to the right topic. Each chart, divisional chart and dosha says *what it is* and *why it matters*; every supporting or challenging factor says what it means for you; Mahadasha and Antardasha are explained with the running period in plain words; a glossary explains Lagna, bhava, nakshatra, combust, kendra and other terms |
 | **हिन्दी** | One click switches the whole site and the full reading to Hindi (the choice is remembered) |
 
 Type the place of birth and pick it from the list: coordinates and the historical time zone are filled in automatically (an Advanced section allows manual correction). Charts are saved on your device, the URL can be shared, and the whole report can be printed or saved as a PDF.
@@ -104,7 +107,7 @@ python3 -m http.server 8000   # or any static server
 node tests/run.mjs
 ```
 
-The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, a run of the full reading on every fixture, and a check that the Hindi reading has no untranslated English and every dosha has an explanation.
+The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, a run of the full reading on every fixture, a check that the Hindi reading has no untranslated English and every dosha has an explanation, the functional benefic/malefic table for all 12 Lagnas against Brihat Parashara Hora Shastra, rule checks on 30 charts in both languages (no Moon combustion, remedies only where needed, clean gem advice, exact fasting counts) and a hand-checked reference chart.
 
 ## Project structure
 
@@ -120,6 +123,7 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/i18n.js` | Language switch, Hindi names of planets, signs and nakshatras, interface strings |
 | `js/explain.js` | Plain-language "what / why" explanations (sections, charts, doshas, yogas, dasha, factors, glossary) in English and Hindi |
 | `js/charts.js` | North and South Indian SVG charts |
+| `js/confidence.js` | Birth-time sensitivity (confidence score) and per-area clarity |
 | `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |
 | `js/vendor/astronomy.browser.min.js` | Astronomy Engine 2.1.19 (MIT) |

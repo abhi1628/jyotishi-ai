@@ -5,8 +5,8 @@ import { siderealAt } from './astro.js';
 import { signOf } from './kundli.js';
 import { aspectsOn, aspectedSigns, remedyOf } from './analysis.js';
 import { SIGNS, SIGN_LORD, FRIENDS, PLANET_KARAKA, NATURAL_BENEFICS, NATURAL_MALEFICS, PLANET_HINDI } from './data.js';
-import { CONJUNCTIONS, ASPECT_EFFECT, SHAAP, CAREER_FIELDS, SIGN_BODY, PLANET_BODY, SPOUSE_SIGN } from './reading-data.js';
-import { CONJUNCTIONS_HI, ASPECT_EFFECT_HI, SHAAP_HI, CAREER_FIELDS_HI, SIGN_BODY_HI, PLANET_BODY_HI, SPOUSE_SIGN_HI } from './reading-data-hi.js';
+import { CONJUNCTIONS, ASPECT_EFFECT, SHAAP, CAREER_FIELDS, SIGN_BODY, PLANET_BODY, SPOUSE_SIGN, HEALTH_ISSUES } from './reading-data.js';
+import { CONJUNCTIONS_HI, ASPECT_EFFECT_HI, SHAAP_HI, CAREER_FIELDS_HI, SIGN_BODY_HI, PLANET_BODY_HI, SPOUSE_SIGN_HI, HEALTH_ISSUES_HI } from './reading-data-hi.js';
 import { PLANET_KARAKA_HI } from './data-hi.js';
 import { L, pn, sn, ord, house, list, tv } from './i18n.js';
 import { whyInfluence, whyLordDusthana, whyLordWeak, whyLordStrong, whyLordWell } from './explain.js';
@@ -375,6 +375,21 @@ export function lifeAreas(k, a, now = new Date()) {
         const items = Object.entries(roles).map(([p, r]) => `${pn(p)} (${r.join(L('; ', '; '))})`);
         return L(`Main health planets in your chart: ${list(items)}, marked ★ below. The table shows which body parts each planet governs and how strong it is for you; take extra care of the parts ruled by weak planets.`,
           `आपकी कुंडली में स्वास्थ्य के मुख्य ग्रह: ${list(items)}, जिन्हें नीचे ★ से दिखाया गया है। तालिका दिखाती है कि कौन-सा ग्रह शरीर के किन अंगों का स्वामी है और आपके लिए कितना बलवान है; निर्बल ग्रहों के अंगों का विशेष ध्यान रखें।`);
+      })(),
+      tendencies: (() => {
+        const l1 = lordOf(k, 1), l6 = lordOf(k, 6), l8 = lordOf(k, 8);
+        return ORDER.map((p) => {
+          const st = S[p], h = P[p].house, why = [];
+          let r = 0;
+          if (st.score < 60) { r += (60 - st.score) * 0.9; why.push(L(`${p} is ${st.label === 'Weak' ? 'weak' : 'only moderately strong'} (${st.score}/100)`, `${pn(p)} ${st.label === 'Weak' ? 'निर्बल' : 'केवल मध्यम बलवान'} हैं (${st.score}/100)`)); }
+          if ([6, 8, 12].includes(h) && !(h === 6 && NATURAL_MALEFICS.includes(p))) { r += 10; why.push(L(`sits in the ${ord(h)} house (${h === 6 ? 'illness' : h === 8 ? 'chronic or sudden trouble' : 'hospital and loss'})`, `${house(h)} (${h === 6 ? 'रोग' : h === 8 ? 'पुराने या अचानक संकट' : 'अस्पताल और हानि'}) में बैठे हैं`)); }
+          if ([l6, l8].includes(p)) { r += 8; why.push(L(`owns your ${p === l6 ? '6th house of illness' : '8th house of chronic trouble'}`, `आपके ${p === l6 ? 'छठे भाव (रोग)' : 'आठवें भाव (पुराने संकट)'} के स्वामी हैं`)); }
+          if (st.combust) { r += 6; why.push(L('combust (too close to the Sun)', 'अस्त (सूर्य के बहुत पास)')); }
+          r += Math.min(st.neg.length, 3) * 3;
+          if ((p === l1 || p === 'Sun') && st.score < 45) { r += 8; why.push(L('it rules your overall vitality', 'यह आपकी कुल जीवन-शक्ति से जुड़ा है')); }
+          const likely = Math.max(8, Math.min(80, Math.round(12 + r)));
+          return { planet: p, likely, level: likely >= 55 ? 'Higher' : likely >= 35 ? 'Moderate' : 'Mild', issues: L(HEALTH_ISSUES[p], HEALTH_ISSUES_HI[p]), why };
+        }).filter((x) => x.likely >= 30).sort((x, y) => y.likely - x.likely).slice(0, 4);
       })(),
       bodyMap: ORDER.map((p) => ({ planet: p, parts: body(p), label: S[p].label, score: S[p].score, house: P[p].house, area: signBody(P[p].sign),
         key: p === 'Sun' || [lordOf(k, 1), lordOf(k, 6), lordOf(k, 8)].includes(p) })), title: L('Health & vitality', 'स्वास्थ्य और जीवन-शक्ति'), score, verdict: verdict(score),

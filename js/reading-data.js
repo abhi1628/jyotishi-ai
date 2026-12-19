@@ -105,6 +105,15 @@ export const PLANET_BODY = {
   Saturn: 'joints, teeth, chronic illness, nerves', Rahu: 'mysterious ailments, allergies, poison, anxiety', Ketu: 'viral infections, wounds, surgery',
 };
 
+// Common health tendencies linked to each planet when it is weak or afflicted.
+export const HEALTH_ISSUES = {
+  Sun: 'low energy, heart and blood pressure, eyesight, weak bones (vitamin D)', Moon: 'anxiety, poor sleep, colds and coughs, water retention, hormonal swings',
+  Mars: 'fevers, inflammation, injuries and cuts, high blood pressure, piles, surgery', Mercury: 'nervous tension, skin allergies, speech or breathing troubles, thyroid',
+  Jupiter: 'weight gain, liver, sugar (diabetes), cholesterol', Venus: 'kidney and urinary problems, reproductive or hormonal issues (such as PCOD), sugar',
+  Saturn: 'joint and back pain, arthritis, teeth, long-lasting fatigue, low mood', Rahu: 'allergies, hard-to-diagnose problems, food poisoning, anxiety and addictions',
+  Ketu: 'viral infections, wounds and skin eruptions, sudden small surgeries',
+};
+
 // Spouse traits by the 7th sign.
 export const SPOUSE_SIGN = [
   'energetic, independent and quick-tempered', 'stable, sensual and family-oriented', 'communicative, youthful and witty',

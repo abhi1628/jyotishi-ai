@@ -11,6 +11,7 @@ import {
 } from './data.js';
 import { PLANET_IN_HOUSE_HI, HOUSE_TOPICS_HI, NODE_AXIS_HI, KETU_SIGN_PAST_HI, ATMAKARAKA_TEXT_HI, REMEDIES_HI, PLANET_KARAKA_HI, KAAL_SARP_NAMES_HI } from './data-hi.js';
 import { L, isHi, pn, sn, nk, ord, house, list, tv } from './i18n.js';
+import { houseShort } from './explain.js';
 
 const SEVEN = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
 const KENDRA = [1, 4, 7, 10];
@@ -63,12 +64,16 @@ export function functionalNature(k) {
     const isLagnaLord = hs.includes(1);
     for (const h of hs) {
       if (TRIKONA.includes(h)) score += 2;
-      else if (KENDRA.includes(h)) score += NATURAL_MALEFICS.includes(p) ? 1 : -0.5;
+      // Kendradhipati: a kendra lord loses its natural nature (benefics turn mildly bad, malefics and the luminaries turn neutral).
+      else if (KENDRA.includes(h)) score += NATURAL_MALEFICS.includes(p) || ['Sun', 'Moon'].includes(p) ? 0 : -0.5;
       else if ([3, 6, 11].includes(h)) score -= 2;
       else if (h === 8 && !isLagnaLord && !['Sun', 'Moon'].includes(p)) score -= 2;
     }
     const yogakaraka = !isLagnaLord && hs.some((h) => KENDRA.includes(h)) && hs.some((h) => TRIKONA.includes(h));
     let nature = score > 0 ? 'Benefic' : score < 0 ? 'Malefic' : 'Neutral';
+    // A 5th or 9th lord stays good even when it also owns the 6th or 8th, if it is a natural benefic
+    // (Jupiter for Leo and Cancer); a natural malefic in that position is only neutral (Saturn for Gemini, Virgo).
+    if (hs.some((h) => h === 5 || h === 9)) nature = NATURAL_MALEFICS.includes(p) && hs.some((h) => h === 6 || h === 8) ? 'Neutral' : 'Benefic';
     if (isLagnaLord) nature = 'Benefic';
     if (yogakaraka) nature = 'Yogakaraka';
     res[p] = { owns: hs, nature, yogakaraka };
@@ -583,6 +588,41 @@ export function fastPlan(p, ageYears) {
     `लगातार ${n} ${dh}। शुक्ल पक्ष के पहले ${dh} से शुरू करें। हर ${dh} को: ${hi}; दिन में फल, दूध और पानी ले सकते हैं। कोई ${dh} छूट जाए (बीमारी, यात्रा, मासिक धर्म), तो अंत में एक और जोड़ लें। आख़िरी व्रत के बाद उद्यापन करें: पुरोहित या ज़रूरतमंदों को भोजन कराएँ और ${pn(p)} की वस्तुएँ दान करें। गर्भावस्था, मधुमेह, बीमारी या बुढ़ापे में व्रत न रखें; केवल मंत्र और दान करें।`);
 }
 
+// Plain reason why a planet is good or bad for this particular Lagna, and what to do about it.
+export function natureWhy(k, fn, p) {
+  const f = fn[p], lg = sn(k.lagna.sign), lgE = SIGNS[k.lagna.sign];
+  const hs = (f.owns || []).map((h) => L(`${ord(h)} (${houseShort(h)})`, `${house(h)} (${houseShort(h)})`));
+  const owns = list(hs);
+  const bad = (f.owns || []).filter((h) => [3, 6, 8, 11].includes(h));
+  if (p === 'Rahu' || p === 'Ketu') {
+    const d = f.dispositor, dn = fn[d].nature;
+    return f.nature === 'Malefic'
+      ? L(`${p} owns no house. It acts like the lord of the sign it sits in, ${d}, which is a troublemaker for your ${lgE} Lagna, so ${p} behaves as a troublemaker too. Do not strengthen it; the remedies below calm it (shanti).`,
+        `${pn(p)} किसी भाव के स्वामी नहीं हैं। वे जिस राशि में बैठे हैं उसके स्वामी ${pn(d)} की तरह काम करते हैं, जो आपके ${lg} लग्न के लिए कष्टकारी हैं, इसलिए ${pn(p)} भी कष्टकारी हैं। इन्हें मज़बूत न करें; नीचे के उपाय इन्हें शांत करते हैं (शांति)।`)
+      : L(`${p} owns no house. It acts like the lord of the sign it sits in, ${d}, which is ${dn === 'Neutral' ? 'neutral' : 'good'} for your ${lgE} Lagna, so ${p} gives mixed results. Calm it with mantra and daan; no gemstone.`,
+        `${pn(p)} किसी भाव के स्वामी नहीं हैं। वे जिस राशि में बैठे हैं उसके स्वामी ${pn(d)} की तरह काम करते हैं, जो आपके ${lg} लग्न के लिए ${dn === 'Neutral' ? 'सम' : 'शुभ'} हैं, इसलिए ${pn(p)} मिश्रित फल देते हैं। मंत्र और दान से शांत रखें; रत्न नहीं।`);
+  }
+  switch (f.nature) {
+    case 'Yogakaraka': return L(`For your ${lgE} Lagna, ${p} owns your ${owns}. Owning a kendra (pillar) house and a trikona (fortune) house together makes it the Yogakaraka, the best planet for your chart. Making ${p} stronger brings more of these good results.`,
+      `आपके ${lg} लग्न के लिए ${pn(p)} आपके ${owns} के स्वामी हैं। केंद्र (स्तंभ) और त्रिकोण (भाग्य) दोनों भावों का स्वामी होने से यह योगकारक है, यानी आपकी कुंडली का सबसे अच्छा ग्रह। ${pn(p)} को मज़बूत करने से ये अच्छे फल और बढ़ते हैं।`);
+    case 'Benefic': {
+      const tri = (f.owns || []).filter((h) => h === 5 || h === 9), dus = (f.owns || []).filter((h) => h === 6 || h === 8);
+      const reasonE = f.owns.includes(1) ? 'As the Lagna lord it stands for you yourself' : tri.length ? `Owning the ${list(tri.map(ord))} house, a trikona (house of fortune), makes it good for you` : 'These houses favour you';
+      const reasonH = f.owns.includes(1) ? 'लग्नेश होने से ये स्वयं आपका प्रतिनिधित्व करते हैं' : tri.length ? `${list(tri.map(ord))} भाव, यानी त्रिकोण (भाग्य का भाव), का स्वामी होना इन्हें आपके लिए शुभ बनाता है` : 'ये भाव आपके पक्ष में हैं';
+      const mixE = dus.length && !f.owns.includes(1) ? ` Its ownership of the ${list(dus.map(ord))} house adds some mixed results in those matters.` : '';
+      const mixH = dus.length && !f.owns.includes(1) ? ` ${list(dus.map(ord))} भाव का स्वामित्व उन विषयों में कुछ मिले-जुले फल भी देता है।` : '';
+      return L(`For your ${lgE} Lagna, ${p} owns your ${owns}. ${reasonE}, so ${p} is a friend of your chart (functional benefic).${mixE} Making it stronger brings more of its good results.`,
+        `आपके ${lg} लग्न के लिए ${pn(p)} आपके ${owns} के स्वामी हैं। ${reasonH}, इसलिए ${pn(p)} आपकी कुंडली के मित्र (कार्यात्मक शुभ) हैं।${mixH} इन्हें मज़बूत करने से इनके अच्छे फल और बढ़ते हैं।`);
+    }
+    case 'Malefic': return L(`For your ${lgE} Lagna, ${p} owns your ${owns}. ${bad.length ? `Owning the ${list(bad.map(ord))} (troublesome houses: 3rd struggle, 6th illness, 8th sudden trouble, 11th desire) outweighs its good side` : 'A natural benefic that owns only pillar (kendra) houses loses its goodness (kendradhipati dosha)'}, so ${p} acts as a troublemaker for your chart (functional malefic), whatever its general reputation. Do not make it stronger with a gemstone; the remedies below calm it (shanti) so its troubles reduce.`,
+      `आपके ${lg} लग्न के लिए ${pn(p)} आपके ${owns} के स्वामी हैं। ${bad.length ? `${list(bad.map(ord))} भाव का स्वामित्व (कष्टकारी भाव: तीसरा संघर्ष, छठा रोग, आठवाँ अचानक संकट, ग्यारहवाँ इच्छाएँ) इसके अच्छे पक्ष पर भारी है` : 'केवल केंद्र भावों का स्वामी स्वाभाविक शुभ ग्रह अपनी शुभता खो देता है (केंद्राधिपति दोष)'}, इसलिए ${pn(p)} आपकी कुंडली के लिए कष्टकारी (कार्यात्मक अशुभ) हैं, चाहे उनकी सामान्य छवि कुछ भी हो। इन्हें रत्न से मज़बूत न करें; नीचे के उपाय इन्हें शांत करते हैं (शांति) ताकि कष्ट कम हों।`);
+    default: return L(`For your ${lgE} Lagna, ${p} owns your ${owns}, houses that are neither clearly good nor bad, so it is neutral for your chart. Supporting it with mantra and daan is safe; a gemstone is not needed.`,
+      `आपके ${lg} लग्न के लिए ${pn(p)} आपके ${owns} के स्वामी हैं, जो न स्पष्ट रूप से अच्छे हैं न बुरे, इसलिए यह आपकी कुंडली के लिए सम है। मंत्र और दान से सहारा देना सुरक्षित है; रत्न की ज़रूरत नहीं।`);
+  }
+}
+// What a remedy does for this planet: strengthen a friend, calm a troublemaker, support a neutral.
+export const remedyAction = (nature) => (['Benefic', 'Yogakaraka'].includes(nature) ? 'strengthen' : ['Malefic', 'Mixed'].includes(nature) ? 'calm' : 'support');
+
 // ---------------- Remedies for weak planets
 export const ageAt = (k, now = new Date()) => (now - new Date(k.input.birthUtc)) / (365.2425 * 864e5);
 export function remedies(k, strength, fn, now = new Date()) {
@@ -599,7 +639,12 @@ export function remedies(k, strength, fn, now = new Date()) {
       planet: p, score: st.score, nature, reasons: st.neg,
       ...r,
       fast: fastPlan(p, age),
-      gemAdvice: gemOk
+      why: natureWhy(k, fn, p), action: remedyAction(nature),
+      gemAdvice: age < 12
+        ? L('No gemstone for a child under 12; mantra and daan done by the parents are enough.', '12 वर्ष से कम उम्र के बच्चे को रत्न न पहनाएँ; माता-पिता द्वारा मंत्र और दान पर्याप्त हैं।')
+        : nature === 'Neutral'
+        ? L(`A gemstone is not needed for ${p}: it is neutral for your ascendant, so mantra, daan and lifestyle remedies are enough.`, `${pn(p)} के लिए रत्न की ज़रूरत नहीं: आपके लग्न के लिए यह सम ग्रह है, इसलिए मंत्र, दान और जीवनशैली के उपाय पर्याप्त हैं।`)
+        : gemOk
         ? L(`${r.gem} can be worn because ${p} is a functional ${nature.toLowerCase()} for your ascendant. Alternative: ${r.upratna}. Wear in ${r.metal.toLowerCase()} on the ${r.finger.toLowerCase()}, ${r.wear}, after energising with the mantra. Consult an astrologer before wearing.`,
           `${r.gem} पहना जा सकता है क्योंकि ${pn(p)} आपके लग्न के लिए ${tv(nature)} ग्रह हैं। विकल्प: ${r.upratna}। ${r.metal} में, ${r.finger} उंगली में, ${r.wear}, मंत्र से अभिमंत्रित करके पहनें। पहनने से पहले ज्योतिषी से सलाह लें।`)
         : L(`Do NOT wear ${r.gem.split(':')[0]} for ${p}: it is functionally ${nature.toLowerCase()} for your ascendant and a gemstone would amplify its negative side. Rely on mantra, daan and lifestyle remedies instead.`,

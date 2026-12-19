@@ -125,6 +125,7 @@ test('Hindi reading is fully translated and every dosha has an explanation', () 
         ...a.yogas.flatMap((y) => [y.name, y.detail]), ...a.karmic.items.flatMap((x) => [x.title, x.text]),
         ...d.king.lines, ...d.insights, ...d.shaap.flatMap((x) => [x.name, x.why]), ...d.rel.conj.map((c) => c.text), ...d.rel.aspects.map((c) => c.text),
         ...d.areas.flatMap((ar) => [ar.title, ar.summary, ...ar.delays, ...ar.plus.map((x) => x.t || x), ...ar.minus.flatMap((x) => [x.t, x.why]), ...ar.remedies]),
+        ...a.remedies.flatMap((r) => [r.why, r.fast, r.gemAdvice]), ...d.areas.flatMap((ar) => [ar.bodyLead || '', ...(ar.tendencies || []).flatMap((t) => [t.issues, ...t.why])]),
       ];
       for (const tx of texts) {
         const bad = (String(tx).replace(/<[^>]+>/g, '').replace(/"[^"]*"/g, '').match(latin) || []).filter((w) => !allowed.test(w));
@@ -136,7 +137,7 @@ test('Hindi reading is fully translated and every dosha has an explanation', () 
   } finally { setLang('en'); }
 });
 
-const { fastPlan, ageAt } = await import('../js/analysis.js');
+const { fastPlan, ageAt, functionalNature } = await import('../js/analysis.js');
 const NOW = new Date('2026-12-18');
 const readAll = (lang) => fixtures.map((f) => {
   const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
@@ -199,7 +200,25 @@ test('Reference chart (Jabalpur, 18 Dec 2017 22:18 IST) reads as checked by hand
   assert.ok(a.ageYears > 8 && a.ageYears < 10);
   assert.equal(a.remedies.find((r) => r.planet === 'Venus'), undefined, 'Venus (strong, lightly combust) needs no remedy');
   assert.match(a.remedies.find((r) => r.planet === 'Jupiter').fast, /No fasting for a child/);
-  assert.match(a.remedies.find((r) => r.planet === 'Saturn').gemAdvice, /^Do NOT wear Blue sapphire/);
+  assert.match(a.remedies.find((r) => r.planet === 'Saturn').gemAdvice, /^No gemstone for a child/);
+  assert.equal(a.fn.Jupiter.nature, 'Benefic', 'Jupiter (5th lord) is good for Leo');
+  assert.equal(a.remedies.find((r) => r.planet === 'Saturn').action, 'calm');
+});
+
+test('Functional benefics and malefics match the classical (BPHS) table for all 12 Lagnas', () => {
+  const T = {
+    0: ['Sun Mars Jupiter', 'Mercury Venus Saturn'], 1: ['Saturn', 'Jupiter Moon'], 2: ['Venus', 'Mars Jupiter Sun'], 3: ['Mars Jupiter', 'Venus Mercury'],
+    4: ['Mars Sun Jupiter', 'Mercury Venus Saturn'], 5: ['Venus Mercury', 'Mars Moon Jupiter'], 6: ['Saturn Mercury', 'Jupiter Sun'], 7: ['Moon Jupiter', 'Mercury Venus Saturn'],
+    8: ['Mars Sun', 'Venus Saturn Mercury'], 9: ['Venus Mercury', 'Mars Jupiter'], 10: ['Venus', 'Jupiter Moon Mars'], 11: ['Moon Mars', 'Saturn Venus Sun Mercury'],
+  };
+  const YK = { 1: 'Saturn', 3: 'Mars', 4: 'Mars', 6: 'Saturn', 9: 'Venus', 10: 'Venus' };
+  for (const [lg, [good, bad]] of Object.entries(T)) {
+    const f = functionalNature({ lagna: { sign: +lg }, planets: { Rahu: { sign: 0 }, Ketu: { sign: 6 } } });
+    for (const p of good.split(' ')) assert.ok(['Benefic', 'Yogakaraka'].includes(f[p].nature), `${SIGNS[lg]}: ${p} should be good, got ${f[p].nature}`);
+    for (const p of bad.split(' ')) assert.equal(f[p].nature, 'Malefic', `${SIGNS[lg]}: ${p} should be malefic`);
+    for (const p of Object.keys(f)) if (f[p].nature === 'Yogakaraka') assert.equal(YK[lg], p, `${SIGNS[lg]}: unexpected Yogakaraka ${p}`);
+    if (YK[lg]) assert.equal(f[YK[lg]].nature, 'Yogakaraka', `${SIGNS[lg]}: Yogakaraka`);
+  }
 });
 
 console.log(`\n${passed} tests passed`);
