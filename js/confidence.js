@@ -1,40 +1,48 @@
-// How sensitive the reading is to an error in the recorded birth time.
-// Planet positions are precise; the birth time is the main source of error.
+// Birth-time check: how far the recorded birth time can be off before the chart changes.
+// It says nothing about whether astrological interpretation is right; it only checks the time.
 import { ascendant, siderealAt } from './astro.js';
 
 const MIN = 60000;
 
-// Minutes until value(t) changes, searched forward and backward (capped).
-function margin(value, t0, step, cap) {
+// Minutes until value(t) changes going forward and backward (capped), and the new values.
+function margin(value, t0, cap) {
   const v0 = value(t0);
   const find = (dir) => {
-    for (let m = step; m <= cap; m += step) if (value(new Date(+t0 + dir * m * MIN)) !== v0) return m;
-    return cap;
+    for (let m = 1; m <= cap; m++) {
+      const v = value(new Date(+t0 + dir * m * MIN));
+      if (v !== v0) return { min: m, to: v };
+    }
+    return { min: cap, to: null };
   };
-  const fwd = find(1), back = find(-1);
-  return { fwd, back, min: Math.min(fwd, back) };
+  return { later: find(1), earlier: find(-1) };
 }
 
-export function birthTimeConfidence(k) {
+// Status from the smaller margin: 'stable', 'sensitive' or 'very'.
+const status = (m, stable, sensitive) => (m >= stable ? 'stable' : m >= sensitive ? 'sensitive' : 'very');
+
+export function birthTimeCheck(k) {
   const { birthUtc: t, lat, lon } = k.input;
   const asc = (d) => ascendant(d, lat, lon).asc;
-  const lagna = margin((d) => Math.floor(asc(d) / 30), t, 1, 120);
-  const navamsa = margin((d) => Math.floor(asc(d) * 0.3), t, 1, 60);
-  // The Moon moves about 0.55° an hour: measure its distance to the nakshatra edge in time.
+  const lagna = margin((d) => Math.floor(asc(d) / 30), t, 120);
+  const nav = margin((d) => Math.floor(asc(d) * 0.3) % 12, t, 60);
+  // The Moon moves about 0.55° an hour: its distance to the nakshatra edge, in minutes.
   const m0 = siderealAt('Moon', t), m1 = siderealAt('Moon', new Date(+t + 3600e3));
-  const speed = ((m1 - m0 + 360) % 360) / 60; // degrees per minute
+  const speed = ((m1 - m0 + 360) % 360) / 60;
   const span = 360 / 27, pos = m0 % span;
-  const moonMin = Math.min(pos, span - pos) / speed;
-  const part = (m, full) => Math.min(m, full) / full;
-  const score = Math.round(100 * (0.5 * part(lagna.min, 30) + 0.3 * part(navamsa.min, 8) + 0.2 * part(moonMin, 240)));
-  const level = score >= 80 ? 'High' : score >= 55 ? 'Medium' : 'Low';
-  return { score, level, lagnaMin: lagna.min, navamsaMin: navamsa.min, moonMin: Math.round(moonMin) };
+  const moonMin = Math.round(Math.min(pos, span - pos) / speed);
+  const lagnaMin = Math.min(lagna.later.min, lagna.earlier.min);
+  const navMin = Math.min(nav.later.min, nav.earlier.min);
+  return {
+    lagna: { ...lagna, min: lagnaMin, status: status(lagnaMin, 20, 8) },
+    navamsa: { ...nav, min: navMin, status: status(navMin, 10, 4) },
+    moon: { min: moonMin, status: status(moonMin, 180, 60) },
+  };
 }
 
-// How clearly an area's factors point one way (50 = evenly mixed, 100 = all agree), scaled by birth-time confidence.
-export function areaClarity(ar, timeScore) {
+// How the supporting and challenging factors of a life area line up.
+export function areaSignals(ar) {
   const p = ar.plus.length, m = ar.minus.length;
-  const agree = p + m ? Math.abs(p - m) / (p + m) : 0;
-  const base = 50 + 45 * agree;
-  return Math.round(base * (0.75 + 0.25 * timeScore / 100));
+  if (!p && !m) return { kind: 'mixed', p, m };
+  const agree = Math.abs(p - m) / (p + m);
+  return { kind: agree >= 0.5 ? (p > m ? 'clearGood' : 'clearHard') : 'mixed', p, m };
 }

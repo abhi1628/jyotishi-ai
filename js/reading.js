@@ -388,8 +388,9 @@ export function lifeAreas(k, a, now = new Date()) {
           r += Math.min(st.neg.length, 3) * 3;
           if ((p === l1 || p === 'Sun') && st.score < 45) { r += 8; why.push(L('it rules your overall vitality', 'यह आपकी कुल जीवन-शक्ति से जुड़ा है')); }
           const likely = Math.max(8, Math.min(80, Math.round(12 + r)));
-          return { planet: p, likely, level: likely >= 55 ? 'Higher' : likely >= 35 ? 'Moderate' : 'Mild', issues: L(HEALTH_ISSUES[p], HEALTH_ISSUES_HI[p]), why };
-        }).filter((x) => x.likely >= 30).sort((x, y) => y.likely - x.likely).slice(0, 4);
+          // The level is simply the number of separate risk factors found for this planet.
+          return { planet: p, likely, factors: why.length, level: why.length >= 3 ? 'Higher' : why.length === 2 ? 'Moderate' : 'Mild', issues: L(HEALTH_ISSUES[p], HEALTH_ISSUES_HI[p]), why };
+        }).filter((x) => x.factors >= 2).sort((x, y) => y.factors - x.factors || y.likely - x.likely).slice(0, 4);
       })(),
       bodyMap: ORDER.map((p) => ({ planet: p, parts: body(p), label: S[p].label, score: S[p].score, house: P[p].house, area: signBody(P[p].sign),
         key: p === 'Sun' || [lordOf(k, 1), lordOf(k, 6), lordOf(k, 8)].includes(p) })), title: L('Health & vitality', 'स्वास्थ्य और जीवन-शक्ति'), score, verdict: verdict(score),

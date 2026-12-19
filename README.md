@@ -33,11 +33,11 @@ The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets 
 
 | Section | What it covers |
 | --- | --- |
-| **Summary** | The D1 chart, Lagna, Rashi, nakshatra and running dasha at a glance, a **confidence score** (how far the Lagna, Navamsa Lagna and Moon nakshatra are from a boundary, in minutes of birth time), key insights and score tiles for every life area. Full birth details and panchang: Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
+| **Summary** | The D1 chart, Lagna, Rashi, nakshatra and running dasha at a glance, a **birth-time check** (how many minutes of birth-time error the Lagna, Navamsa Lagna and Moon nakshatra can take, marked Stable or Sensitive, with a button to open the neighbouring Lagna's chart), key insights and score tiles for every life area. Full birth details and panchang: Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
 | **Charts** | Rashi (D1), Navamsa (D9) and Chandra Kundli, in **North Indian or South Indian** style |
 | **The King** | Your Lagna lord as the chart's King: how strong it is, whether it can balance weak planets, which weak planets it directly oversees and which are its enemies |
 | **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each one has a 0–100 score, supporting and challenging factors, **delay analysis**, **timing** from upcoming dasha periods, and remedies |
-| **Health** | Which planet governs which body parts and how strong each is for you, plus **possible health tendencies with a likelihood %** built from weakness, combustion and links to the 6th/8th/12th houses (an indication, not a diagnosis) |
+| **Health** | Which planet governs which body parts and how strong each is for you, plus **possible health tendencies** listed when two or more risk factors (weakness, combustion, links to the 6th/8th/12th houses) combine, with the factors spelled out (an indication, not a diagnosis) |
 | **Marriage detail** | 7th house, 7th lord, Venus or Jupiter (by gender), Navamsa, Mangal dosha, Saturn's influence, an estimate of when marriage is likely, and **Jupiter–Saturn double transit** windows |
 | **Planet effects** | Each of the nine grahas in its house, with good and challenging results weighted by its actual strength, plus dignity, functional nature for your ascendant, and the houses it rules |
 | **Conjunctions and aspects** | What each pair of planets in a house means (for example, Mars + Ketu as anger in the bloodline), and key aspects (for example, Jupiter's gaze restraining Rahu, Saturn's aspect on the Moon) |
@@ -123,7 +123,7 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/i18n.js` | Language switch, Hindi names of planets, signs and nakshatras, interface strings |
 | `js/explain.js` | Plain-language "what / why" explanations (sections, charts, doshas, yogas, dasha, factors, glossary) in English and Hindi |
 | `js/charts.js` | North and South Indian SVG charts |
-| `js/confidence.js` | Birth-time sensitivity (confidence score) and per-area clarity |
+| `js/confidence.js` | Birth-time check and clear/mixed signals per life area |
 | `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |
 | `js/vendor/astronomy.browser.min.js` | Astronomy Engine 2.1.19 (MIT) |

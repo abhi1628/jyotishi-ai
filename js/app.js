@@ -8,7 +8,7 @@ import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VAR
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
 import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, list, tv, fmtDate } from './i18n.js';
 import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, dashaShort, vargaHouse } from './explain.js';
-import { birthTimeConfidence, areaClarity } from './confidence.js';
+import { birthTimeCheck, areaSignals } from './confidence.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,7 +201,7 @@ function render() {
   const el = $('#report');
   el.hidden = false;
   const cd = currentDasha(k.dasha);
-  current.conf = birthTimeConfidence(k);
+  current.check = birthTimeCheck(k);
   const content = {
     overview: overview(k, a, cd, d) + kingSec(d),
     charts: charts(k) + vargaSec(k),
@@ -425,11 +425,16 @@ function areaCard(ar) {
     const why = [...new Set([role(tt.maha), role(tt.antar)])].filter(Boolean).join(' · ');
     return `<li>${L(`${tt.maha} Mahadasha / ${tt.antar} Antardasha`, `${pn(tt.maha)} महादशा / ${pn(tt.antar)} अंतर्दशा`)}: ${fmtDate(tt.start)} – ${fmtDate(tt.end)}${tt.score >= 2 ? ` <b class="hot">${L('strong', 'प्रबल')}</b>` : ''}${why ? `<span class="why">${esc(why)}</span>` : ''}</li>`;
   };
-  const clarity = areaClarity(ar, current.conf.score);
+  const sig = areaSignals(ar);
+  const sigText = {
+    clearGood: L(`<b>Clear signals:</b> ${sig.p} supporting and ${sig.m} challenging factors, so most of the chart points the same, favourable way.`, `<b>साफ़ संकेत:</b> ${sig.p} सहायक और ${sig.m} चुनौतीपूर्ण कारक, यानी कुंडली का अधिकतर भाग एक ही, अनुकूल दिशा दिखाता है।`),
+    clearHard: L(`<b>Clear signals:</b> ${sig.m} challenging and ${sig.p} supporting factors, so this area clearly needs effort and remedies.`, `<b>साफ़ संकेत:</b> ${sig.m} चुनौतीपूर्ण और ${sig.p} सहायक कारक, यानी इस क्षेत्र में साफ़ तौर पर प्रयास और उपाय चाहिए।`),
+    mixed: L(`<b>Mixed signals:</b> ${sig.p} supporting and ${sig.m} challenging factors are close to balanced, so results depend more on your effort and on timing (the dasha periods below).`, `<b>मिले-जुले संकेत:</b> ${sig.p} सहायक और ${sig.m} चुनौतीपूर्ण कारक लगभग बराबर हैं, इसलिए फल आपके प्रयास और समय (नीचे की दशाओं) पर अधिक निर्भर हैं।`),
+  }[sig.kind];
   return `<article class="area" id="area-${ar.id}">
-      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}
-        <span class="clarity" title="${L('How clearly the factors point one way', 'कारक कितनी साफ़ तरह एक दिशा दिखाते हैं')}">${L('Clarity', 'स्पष्टता')} ${clarity}%</span></div></header>
+      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
       <p>${esc(ar.summary)}</p>
+      <p class="signals ${sig.kind}">${sigText}</p>
       <div class="cols">
         ${ar.plus.length ? `<div><h4 class="good">${L('Supporting factors', 'सहायक कारक')}</h4><ul class="factors">${ar.plus.map(factor).join('')}</ul></div>` : ''}
         ${ar.minus.length ? `<div><h4 class="bad">${L('Challenging factors', 'चुनौतीपूर्ण कारक')}</h4><ul class="factors">${ar.minus.map(factor).join('')}</ul></div>` : ''}
@@ -452,15 +457,16 @@ function lifeSec(d) {
 
 function healthSec(d) {
   const ar = d.areas.find((x) => x.id === 'health');
-  const lv = (x) => ({ Higher: L('Higher', 'अधिक'), Moderate: L('Moderate', 'मध्यम'), Mild: L('Mild', 'हल्की') }[x]);
+  const lv = (x) => ({ Higher: L('Higher tendency', 'अधिक प्रवृत्ति'), Moderate: L('Moderate tendency', 'मध्यम प्रवृत्ति'), Mild: L('Mild tendency', 'हल्की प्रवृत्ति') }[x]);
   return `<section id="sec-health" class="card"><h2><span class="ic">🌿</span>${L('Health', 'स्वास्थ्य')}</h2>
-    ${learn('health', L('How health is read, and what the likelihood means', 'स्वास्थ्य कैसे देखा जाता है, और संभावना का अर्थ'))}
+    ${learn('health', L('How health is read', 'स्वास्थ्य कैसे देखा जाता है'))}
     <h3 class="sub">${L('Possible health tendencies', 'संभावित स्वास्थ्य प्रवृत्तियाँ')}</h3>
+    <p>${L('A planet is listed here only when two or more separate risk factors point to the same body area. <b>Moderate</b> = 2 risk factors: worth preventive care. <b>Higher</b> = 3 or more: give it regular attention and check-ups.', 'कोई ग्रह यहाँ तभी दिखाया गया है जब दो या अधिक अलग-अलग जोखिम कारक शरीर के एक ही भाग की ओर संकेत करें। <b>मध्यम</b> = 2 जोखिम कारक: बचाव पर ध्यान दें। <b>अधिक</b> = 3 या अधिक: नियमित ध्यान और जाँच रखें।')}</p>
     ${ar.tendencies.length ? `<div class="tendencies">${ar.tendencies.map((t) => `<article class="tend ${t.level.toLowerCase()}">
-      <div class="meter"><b>${t.likely}%</b><small>${lv(t.level)}</small></div>
-      <div><h4>${pn(t.planet)}: ${esc(t.issues)}</h4><p class="why">${L('Why', 'क्यों')}: ${esc(t.why.join('; '))}.</p></div></article>`).join('')}</div>`
-      : `<p>${L('No planet shows a clear health weakness. Keep a regular routine and routine check-ups.', 'किसी ग्रह में स्वास्थ्य की स्पष्ट कमज़ोरी नहीं दिखती। नियमित दिनचर्या और समय-समय पर जाँच रखें।')}</p>`}
-    <p class="hint">${L('These are astrological tendencies, not a diagnosis. The percentage shows how many risk factors combine for that planet; use it as a reminder for prevention and check-ups, and always follow a doctor.', 'ये ज्योतिषीय प्रवृत्तियाँ हैं, निदान नहीं। प्रतिशत दिखाता है कि उस ग्रह के लिए कितने जोखिम कारक एक साथ हैं; इसे बचाव और जाँच की याद के रूप में लें, और हमेशा डॉक्टर की सलाह मानें।')}</p>
+      <div class="meter"><b>${t.factors}</b><small>${L('risk factors', 'जोखिम कारक')}</small></div>
+      <div><h4>${lv(t.level)}: ${pn(t.planet)}</h4><p>${L('Body areas to watch', 'ध्यान देने योग्य')}: ${esc(t.issues)}</p><p class="why">${L('The risk factors', 'जोखिम कारक')}: ${esc(t.why.join('; '))}.</p></div></article>`).join('')}</div>`
+      : `<p>${L('No planet has two or more health risk factors together, so no particular tendency stands out. Keep a regular routine and routine check-ups.', 'किसी ग्रह में दो या अधिक स्वास्थ्य जोखिम कारक एक साथ नहीं हैं, इसलिए कोई विशेष प्रवृत्ति नहीं दिखती। नियमित दिनचर्या और समय-समय पर जाँच रखें।')}</p>`}
+    <p class="hint">${L('These are astrological tendencies, not a diagnosis. Use them as a reminder for prevention and check-ups, and always follow a doctor.', 'ये ज्योतिषीय प्रवृत्तियाँ हैं, निदान नहीं। इन्हें बचाव और जाँच की याद के रूप में लें, और हमेशा डॉक्टर की सलाह मानें।')}</p>
     ${areaCard(ar)}
   </section>`;
 }
@@ -556,21 +562,50 @@ function vargaSec(k) {
 }
 
 function confidenceCard() {
-  const c = current.conf;
-  const lvl = { High: L('High', 'ऊँचा'), Medium: L('Medium', 'मध्यम'), Low: L('Low', 'कम') }[c.level];
-  const mins = (m, cap) => (m >= cap ? L(`more than ${cap} min`, `${cap} मिनट से अधिक`) : L(`${m} min`, `${m} मिनट`));
-  return `<div class="confidence ${c.level.toLowerCase()}">
-    <div class="meter"><b>${c.score}%</b><small>${lvl}</small></div>
-    <div><h3>${L('How sure is this reading?', 'यह विश्लेषण कितना पक्का है?')}</h3>
-      <p>${L('Planet positions are precise (checked against Swiss Ephemeris). The only real uncertainty is the birth time:', 'ग्रहों की स्थिति सटीक है (स्विस एफ़ेमेरिस से जाँची गई)। असली अनिश्चितता केवल जन्म समय की है:')}</p>
-      <ul>
-        <li>${L(`Your Lagna stays the same even if the birth time is off by up to <b>${mins(c.lagnaMin, 120)}</b>.`, `जन्म समय <b>${mins(c.lagnaMin, 120)}</b> तक आगे-पीछे हो तो भी आपका लग्न नहीं बदलता।`)}</li>
-        <li>${L(`The Navamsa (D9) Lagna stays the same for up to <b>${mins(c.navamsaMin, 60)}</b>.`, `नवांश (D9) लग्न <b>${mins(c.navamsaMin, 60)}</b> तक नहीं बदलता।`)}</li>
-        <li>${L(`Your birth nakshatra and dasha dates stay the same for up to <b>${c.moonMin >= 600 ? '10+ hours' : mins(c.moonMin, 600)}</b>.`, `आपका जन्म नक्षत्र और दशा की तिथियाँ <b>${c.moonMin >= 600 ? '10 घंटे से अधिक' : mins(c.moonMin, 600)}</b> तक नहीं बदलतीं।`)}</li>
-      </ul>
-      ${c.lagnaMin < 10 ? `<p class="warn">${L('Your Lagna is very close to a sign boundary. If your birth time is not exact, check it before relying on house-based readings.', 'आपका लग्न राशि की सीमा के बहुत पास है। यदि जन्म समय बिल्कुल सही नहीं है, तो भाव-आधारित विश्लेषण पर भरोसा करने से पहले समय जाँच लें।')}</p>` : ''}
-      ${learn('confidence', L('How this score works', 'यह अंक कैसे बनता है'))}
-    </div></div>`;
+  const c = current.check, k = current.k;
+  const ICON = { stable: '✅', sensitive: '⚠️', very: '❗' };
+  const WORD = { stable: L('Stable', 'स्थिर'), sensitive: L('Sensitive', 'संवेदनशील'), very: L('Very sensitive', 'बहुत संवेदनशील') };
+  const sgn = (i) => L(SIGNS[i], sn(i));
+  const lg = k.lagna.sign, d9 = k.lagna.vargas.D9;
+  const hrs = (m) => (m >= 120 ? L(`${Math.floor(m / 60)} hours`, `${Math.floor(m / 60)} घंटे`) : L(`${m} minutes`, `${m} मिनट`));
+  const edge = (x) => [x.earlier.to !== null && x.earlier.min <= x.later.min ? L(`born ${x.earlier.min} minutes earlier, it would be ${sgn(x.earlier.to)}`, `${x.earlier.min} मिनट पहले जन्म होता तो ${sgn(x.earlier.to)} होता`) : '',
+    x.later.to !== null && x.later.min < x.earlier.min ? L(`born ${x.later.min} minutes later, it would be ${sgn(x.later.to)}`, `${x.later.min} मिनट बाद जन्म होता तो ${sgn(x.later.to)} होता`) : ''].filter(Boolean)[0] || '';
+  const L1 = c.lagna, N = c.navamsa, M = c.moon;
+  const lagnaText = {
+    stable: L(`Your Lagna (${sgn(lg)}) stays the same even if your birth time is off by up to ${L1.min >= 120 ? '2 hours' : `${L1.min} minutes`}. Everything based on houses (life areas, house lords, yogas) is safe from small time errors.`,
+      `जन्म समय ${L1.min >= 120 ? '2 घंटे' : `${L1.min} मिनट`} तक आगे-पीछे हो तब भी आपका लग्न (${sgn(lg)}) नहीं बदलता। भावों पर आधारित सब कुछ (जीवन-क्षेत्र, भाव-स्वामी, योग) छोटी समय-त्रुटि से सुरक्षित है।`),
+    sensitive: L(`Your Lagna (${sgn(lg)}) is near the edge of the sign: if you were ${edge(L1)}. An error of ${L1.min} minutes is common in recorded birth times, so confirm the time from the birth certificate or hospital record.`,
+      `आपका लग्न (${sgn(lg)}) राशि की सीमा के पास है: ${edge(L1)}। लिखे गए समय में ${L1.min} मिनट की गलती आम है, इसलिए जन्म प्रमाणपत्र या अस्पताल के रिकॉर्ड से समय पक्का कर लें।`),
+    very: L(`Your Lagna (${sgn(lg)}) is right at the edge of the sign: if you were ${edge(L1)}. The whole house-based reading depends on the exact minute, so please confirm the birth time before relying on it.`,
+      `आपका लग्न (${sgn(lg)}) राशि की बिल्कुल सीमा पर है: ${edge(L1)}। भावों पर आधारित पूरा विश्लेषण सही मिनट पर निर्भर है, इसलिए भरोसा करने से पहले जन्म समय पक्का कर लें।`),
+  }[L1.status];
+  const navText = N.status === 'stable'
+    ? L(`Navamsa (D9) Lagna ${sgn(d9)} stays the same for a time error up to ${N.min} minutes.`, `नवांश (D9) लग्न ${sgn(d9)} ${N.min} मिनट तक की समय-त्रुटि में नहीं बदलता।`)
+    : L(`Navamsa (D9) Lagna ${sgn(d9)} changes if the time is off by ${N.min} minutes or more. This affects only the D9 (marriage and spouse) details, not the main chart.`, `नवांश (D9) लग्न ${sgn(d9)} ${N.min} मिनट या अधिक की समय-त्रुटि से बदल जाता है। इसका असर केवल D9 (विवाह और जीवनसाथी) के विवरण पर है, मुख्य कुंडली पर नहीं।`);
+  const moonText = M.status === 'stable'
+    ? L(`Birth nakshatra and dasha dates stay the same for a time error up to ${hrs(M.min)}.`, `जन्म नक्षत्र और दशा की तिथियाँ ${hrs(M.min)} तक की समय-त्रुटि में नहीं बदलतीं।`)
+    : L(`The Moon is near the edge of its nakshatra: a time error over ${hrs(M.min)} changes the birth nakshatra and all dasha dates.`, `चंद्रमा अपने नक्षत्र की सीमा के पास है: ${hrs(M.min)} से अधिक की समय-त्रुटि जन्म नक्षत्र और दशा की सभी तिथियाँ बदल देगी।`);
+  const row = (st, title, text) => `<li class="${st}"><span class="st">${ICON[st]} ${WORD[st]}</span><b>${title}:</b> ${text}</li>`;
+  // Link to the neighbouring Lagna's chart when the Lagna is not stable.
+  let other = '';
+  if (L1.status !== 'stable') {
+    const side = L1.earlier.min <= L1.later.min ? L1.earlier : L1.later, dir = side === L1.earlier ? -1 : 1;
+    const f = formValues(), [hh, mm, ss] = f.time.split(':').map(Number);
+    const dt = new Date(Date.UTC(...f.date.split('-').map((x, i) => +x - (i === 1 ? 1 : 0)), hh, mm, ss || 0) + dir * (side.min + 2) * 60000);
+    const p = new URLSearchParams({ ...f, date: dt.toISOString().slice(0, 10), time: dt.toISOString().slice(11, 19), name: `${f.name} (${SIGNS[side.to]})` });
+    other = `<p><a class="btn-ghost" href="#${p}" target="_blank" rel="noopener">${L(`See the ${SIGNS[side.to]} Lagna chart (time ${dir < 0 ? '−' : '+'}${side.min + 2} min) to compare`, `तुलना के लिए ${sn(side.to)} लग्न की कुंडली देखें (समय ${dir < 0 ? '−' : '+'}${side.min + 2} मिनट)`)}</a></p>`;
+  }
+  return `<div class="confidence ${L1.status}">
+    <h3>🕰️ ${L('Birth-time check', 'जन्म-समय जाँच')}</h3>
+    <p>${L('The planet calculations are exact (checked against Swiss Ephemeris), but a chart is only as accurate as the birth time typed in. This check shows how much that time can be wrong before your chart changes:', 'ग्रहों की गणना सटीक है (स्विस एफ़ेमेरिस से जाँची गई), पर कुंडली उतनी ही सही होती है जितना भरा गया जन्म समय। यह जाँच दिखाती है कि कुंडली बदलने से पहले वह समय कितना गलत हो सकता है:')}</p>
+    <ul class="checks">
+      ${row(L1.status, L('Lagna', 'लग्न'), lagnaText)}
+      ${row(N.status, L('Navamsa', 'नवांश'), navText)}
+      ${row(M.status, L('Nakshatra and dasha', 'नक्षत्र और दशा'), moonText)}
+    </ul>
+    ${other}
+    <p class="hint">${L('<b>Stable</b> = a time error of 10 to 20 minutes would not change it. <b>Sensitive</b> = a few minutes\' error could change it. This checks only the birth time; the interpretations themselves are traditional Jyotish guidance, not certainties.', '<b>स्थिर</b> = 10 से 20 मिनट की समय-त्रुटि से भी नहीं बदलेगा। <b>संवेदनशील</b> = कुछ मिनट की गलती से बदल सकता है। यह केवल जन्म समय की जाँच है; फल-कथन स्वयं पारंपरिक ज्योतिषीय मार्गदर्शन हैं, निश्चितता नहीं।')} ${learn('confidence', L('More', 'और जानें'))}</p>
+  </div>`;
 }
 
 function tutorialsSec() {
@@ -594,9 +629,9 @@ function tutorialsSec() {
     ${T('relations', L('Conjunctions and aspects', 'युति और दृष्टि'), section('relations'))}
     ${T('houses', L('The 12 houses', '12 भाव'), section('houses'))}
     <h3 class="sub">${L('Reading your results', 'अपने फल पढ़ना')}</h3>
-    ${T('life', L('Life areas, scores and clarity', 'जीवन-क्षेत्र, अंक और स्पष्टता'), section('life'))}
+    ${T('life', L('Life areas, scores and signals', 'जीवन-क्षेत्र, अंक और संकेत'), section('life'))}
     ${T('health', L('How health is read', 'स्वास्थ्य कैसे देखा जाता है'), section('health'))}
-    ${T('confidence', L('How sure is the reading?', 'विश्लेषण कितना पक्का है?'), section('confidence'))}
+    ${T('confidence', L('Birth-time check', 'जन्म-समय जाँच'), section('confidence'))}
     ${T('dasha', L('Mahadasha and Antardasha', 'महादशा और अंतर्दशा'), `<p>${section('dasha')}</p><p>${dashaShort()}</p>`)}
     ${T('saturn', L('Sade Sati and Dhaiya', 'साढ़े साती और ढैय्या'), section('saturn'))}
     ${T('doshas', L('What is a dosha?', 'दोष क्या है?'), section('doshas'))}
