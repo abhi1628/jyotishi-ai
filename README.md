@@ -147,4 +147,4 @@ Jyotish is a traditional system of interpretation, not a science. Use this readi
 
 ## License
 
-[MIT](LICENSE). Astronomy Engine © Don Cross, MIT License.
+© 2026 Abhishek Singh. All rights reserved. Astronomy Engine (in `js/vendor/`) © Don Cross, used under its MIT License.
