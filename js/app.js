@@ -12,6 +12,7 @@ import { birthTimeCheck, areaSignals } from './confidence.js';
 import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
+import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -211,7 +212,7 @@ function render() {
     charts: charts(k) + vargaSec(k) + avSec(k, av),
     life: lifeSec(d),
     health: healthSec(d),
-    planets: planetsTable(k, a) + effects(k, a) + relationSec(d) + housesSec(k, a),
+    planets: planetsTable(k, a) + sbSec(k, a) + effects(k, a) + relationSec(d) + housesSec(k, a),
     doshas: doshaSec(a, d),
     yogas: yogaSec(a) + karmaSec(a),
     dasha: dashaSec(k, a, cd) + gocharSec(k, av),
@@ -356,7 +357,7 @@ function planetsTable(k, a) {
     <div class="scroll"><table><thead><tr><th>${L('Graha', 'ग्रह')}</th><th>${L('Sign', 'राशि')}</th><th>${L('Degree', 'अंश')}</th><th>${L('House', 'भाव')}</th><th>${L('Nakshatra', 'नक्षत्र')}</th><th>${L('Navamsa', 'नवांश')}</th><th>${L('Dignity', 'स्थिति')}</th><th>${L('For this Lagna', 'इस लग्न के लिए')}</th><th>${L('Strength', 'बल')}</th></tr></thead><tbody>
     <tr><td><b>${L('Lagna', 'लग्न')}</b></td><td>${sn(k.lagna.sign)}</td><td>${dms(k.lagna.deg)}</td><td>1</td><td>${nk(k.lagna.nakshatra.name)} ${k.lagna.nakshatra.pada}</td><td>${sn(k.lagna.vargas.D9)}</td><td></td><td></td><td></td></tr>
     ${rows}</tbody></table></div>
-    <p class="hint">${L('Strength is a transparent 0–100 index combining dignity, house, directional strength, combustion, retrogression, navamsa, Moon\'s brightness, conjunctions and planetary war. It approximates, but is not, full Shadbala.', 'बल 0–100 का पारदर्शी सूचकांक है जिसमें राशि-स्थिति, भाव, दिग्बल, अस्त, वक्री, नवांश, चंद्र का प्रकाश, युति और ग्रह-युद्ध शामिल हैं। यह पूर्ण षड्बल का अनुमान है, स्वयं षड्बल नहीं।')}</p>
+    <p class="hint">${L('Strength is a 0–100 score: 65 or more = strong, 45 to 64 = moderate, under 45 = weak. It starts from the full classical Shadbala (below) and adds what Shadbala leaves out: combustion, navamsa dignity, vargottama, Moon\'s brightness, conjunctions with malefics and Jupiter\'s protection. Every factor is listed for each planet in the next section.', 'बल 0–100 का अंक है: 65 या अधिक = बलवान, 45 से 64 = मध्यम, 45 से कम = निर्बल। यह पूर्ण शास्त्रीय षड्बल (नीचे) से शुरू होता है और वह जोड़ता है जो षड्बल में नहीं: अस्त, नवांश स्थिति, वर्गोत्तम, चंद्र का प्रकाश, पाप ग्रहों की युति और गुरु की रक्षा। हर ग्रह के सभी कारण अगले भाग में दिए हैं।')}</p>
   </section>`;
 }
 
@@ -561,6 +562,51 @@ function dashaSec(k, a, cd) {
   </section>`;
 }
 
+// ---------------- Shadbala
+function sbSec(k, a) {
+  const sb = a.shadbala;
+  if (!sb) return '';
+  const LV = {
+    strong: L('Strong', 'बलवान'), enough: L('Enough', 'पर्याप्त'), below: L('Below need', 'कम'), weak: L('Weak', 'कमज़ोर'),
+  };
+  const bars = SB_PLANETS.map((p) => {
+    const s = sb[p], lv = sbLevel(s.ratio), pct = Math.round(s.ratio * 100);
+    return `<div class="sb-row ${lv}"><span class="nm">${pn(p)}</span>
+      <span class="bar"><i style="width:${Math.min(100, pct / 1.8)}%"></i><em style="left:${100 / 1.8}%"></em></span>
+      <span class="val"><b>${pct}%</b> ${LV[lv]}<small>${L(`${s.rupas.toFixed(2)} of ${SB_REQUIRED[p]} rupas`, `${s.rupas.toFixed(2)} / ${SB_REQUIRED[p]} रूप`)}</small></span></div>`;
+  }).join('');
+  const order = [...SB_PLANETS].sort((x, y) => sb[y].ratio - sb[x].ratio);
+  const top = order[0], low = order[order.length - 1];
+  const weak = order.filter((p) => sb[p].ratio < 1);
+  const pctOf = (p) => `${Math.round(sb[p].ratio * 100)}%`;
+  const natOf = (p) => ({ Benefic: L('good for you', 'आपके लिए शुभ'), Yogakaraka: L('the best planet for you', 'आपके लिए सबसे शुभ'), Malefic: L('a troublemaker for you', 'आपके लिए कष्टकारी') }[a.fn[p].nature] || L('neutral for you', 'आपके लिए सम'));
+  const sum = L(`<b>Strongest:</b> ${top} (${pctOf(top)}), which is ${natOf(top)}: it has the most power in your chart to give its results. <b>Weakest:</b> ${low} (${pctOf(low)}), which is ${natOf(low)}.`, `<b>सबसे बलवान:</b> ${pn(top)} (${pctOf(top)}), जो ${natOf(top)} हैं: आपकी कुंडली में अपने फल देने की सबसे अधिक शक्ति इन्हीं में है। <b>सबसे कमज़ोर:</b> ${pn(low)} (${pctOf(low)}), जो ${natOf(low)} हैं।`)
+    + ' ' + (weak.length
+      ? L(`${list(weak)} ${weak.length > 1 ? 'are' : 'is'} below the minimum classical texts require, so ${weak.length > 1 ? 'their' : 'its'} results need more effort. Remedies are suggested where the overall strength score is also low.`, `${list(weak.map(pn))} शास्त्रों में बताए न्यूनतम बल से कम हैं, इसलिए इनके फल के लिए अधिक प्रयास चाहिए। जहाँ कुल बल अंक भी कम है, वहाँ उपाय सुझाए गए हैं।`)
+      : L('Every planet has at least the minimum strength classical texts require.', 'हर ग्रह के पास कम से कम शास्त्रों में बताया न्यूनतम बल है।'));
+  const PARTS = [
+    ['sthana', L('Position (Sthana)', 'स्थान बल'), L('sign dignity in 7 divisional charts, exaltation, house type', '7 वर्ग कुंडलियों में राशि-स्थिति, उच्चता, भाव का प्रकार')],
+    ['dig', L('Direction (Dig)', 'दिग्बल'), L('how close to its best direction (east, north, west or south point)', 'अपनी सबसे अच्छी दिशा (पूर्व, उत्तर, पश्चिम या दक्षिण बिंदु) के कितने पास')],
+    ['kala', L('Time (Kala)', 'काल बल'), L('day or night birth, Moon\'s phase, year, month, weekday and hour lords, declination', 'दिन या रात का जन्म, चंद्र का पक्ष, वर्ष, मास, वार और होरा के स्वामी, क्रांति')],
+    ['cheshta', L('Motion (Cheshta)', 'चेष्टा बल'), L('speed and retrograde motion (not counted for Sun and Moon)', 'गति और वक्री चाल (सूर्य-चंद्र के लिए नहीं)')],
+    ['naisargika', L('Natural', 'नैसर्गिक बल'), L('fixed natural brightness, the same for everyone', 'स्वाभाविक, सबके लिए एक जैसा')],
+    ['drik', L('Aspects (Drik)', 'दृष्टि बल'), L('good aspects received minus bad ones', 'मिली शुभ दृष्टि में से अशुभ दृष्टि घटाकर')],
+  ];
+  const table = `<div class="scroll"><table class="sb"><thead><tr><th>${L('Strength', 'बल')}</th>${SB_PLANETS.map((p) => `<th>${pn(p)}</th>`).join('')}</tr></thead><tbody>
+    ${PARTS.map(([key, name, what]) => `<tr><th>${name}<small>${what}</small></th>${SB_PLANETS.map((p) => `<td>${sb[p].parts[key].toFixed(1)}</td>`).join('')}</tr>`).join('')}
+    <tr class="tot"><th>${L('Total (virupas)', 'कुल (विरूप)')}</th>${SB_PLANETS.map((p) => `<td>${sb[p].total.toFixed(0)}</td>`).join('')}</tr>
+    <tr class="tot"><th>${L('Rupas (÷ 60)', 'रूप (÷ 60)')}</th>${SB_PLANETS.map((p) => `<td>${sb[p].rupas.toFixed(2)}</td>`).join('')}</tr>
+    <tr><th>${L('Needed (rupas)', 'आवश्यक (रूप)')}</th>${SB_PLANETS.map((p) => `<td>${SB_REQUIRED[p]}</td>`).join('')}</tr>
+  </tbody></table></div>`;
+  return `<section id="sec-shadbala" class="card"><h2><span class="ic">💪</span>${L('Shadbala: how strong each planet really is', 'षड्बल: हर ग्रह वास्तव में कितना बलवान है')}</h2>
+    ${learn('shadbala', L('What is Shadbala?', 'षड्बल क्या है?'))}
+    <p class="hint">${L('Six classical kinds of strength added together and compared with the minimum each planet needs. <b>120% or more = Strong</b>: delivers its results fully. <b>100 to 119% = Enough</b>: delivers. <b>85 to 99% = Below need</b>: results come with extra effort. <b>Under 85% = Weak</b>: needs support (see Remedies). The line on each bar marks 100%.', 'छह शास्त्रीय बल जोड़कर हर ग्रह के आवश्यक न्यूनतम बल से तुलना। <b>120% या अधिक = बलवान</b>: अपने फल पूरे देता है। <b>100 से 119% = पर्याप्त</b>: फल देता है। <b>85 से 99% = कम</b>: फल अतिरिक्त प्रयास से मिलते हैं। <b>85% से कम = कमज़ोर</b>: सहारा चाहिए (उपाय देखें)। हर पट्टी पर रेखा 100% दिखाती है।')}</p>
+    <div class="sb-bars">${bars}</div>
+    <p>${sum}</p>
+    <details><summary>${L('The six parts in detail (virupas; 60 virupas = 1 rupa)', 'छह भाग विस्तार से (विरूप; 60 विरूप = 1 रूप)')}</summary>${table}</details>
+  </section>`;
+}
+
 // ---------------- Gochar (transits) and Sade Sati with exact dates
 function gocharSec(k, av) {
   const now = new Date();
@@ -738,6 +784,7 @@ function tutorialsSec() {
     <h3 class="sub">${L('Planets and houses', 'ग्रह और भाव')}</h3>
     ${T('king', L('The King of your chart (Lagna lord)', 'आपकी कुंडली का राजा (लग्नेश)'), section('king'))}
     ${T('planets', L('Planet table and strength score', 'ग्रह तालिका और बल अंक'), section('planets'))}
+    ${T('shadbala', L('Shadbala (six-fold strength)', 'षड्बल (छह प्रकार का बल)'), section('shadbala'))}
     ${T('nature', L('Good planets and troublemakers (benefic and malefic)', 'शुभ और कष्टकारी ग्रह (कार्यात्मक शुभ-अशुभ)'), section('nature'))}
     ${T('effects', L('How a planet acts in a house', 'ग्रह किसी भाव में कैसे फल देता है'), section('effects'))}
     ${T('relations', L('Conjunctions and aspects', 'युति और दृष्टि'), section('relations'))}

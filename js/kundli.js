@@ -110,9 +110,14 @@ function weekdayAt(sunrise, lat, lon, hasSunrise) {
 }
 
 // ---- Main entry
-export function buildKundli({ name, birthUtc, lat, lon, place, tz, offsetMinutes, localTime }) {
+// ayanDelta (degrees) is only for tests that reproduce book examples computed with another ayanamsa.
+export function buildKundli({ name, birthUtc, lat, lon, place, tz, offsetMinutes, localTime, ayanDelta = 0 }) {
   const pos = planetPositions(birthUtc);
-  const { asc, mc, ayanamsa } = ascendant(birthUtc, lat, lon);
+  let { asc, mc, ayanamsa } = ascendant(birthUtc, lat, lon);
+  if (ayanDelta) {
+    for (const p of PLANETS) pos[p].lon = norm(pos[p].lon + ayanDelta);
+    asc = norm(asc + ayanDelta); mc = norm(mc + ayanDelta); ayanamsa -= ayanDelta;
+  }
   const lagnaSign = signOf(asc);
 
   const planets = {};

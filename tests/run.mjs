@@ -200,9 +200,11 @@ test('Reference chart (Jabalpur, 18 Dec 2017 22:18 IST) reads as checked by hand
   assert.ok(a.ageYears > 8 && a.ageYears < 10);
   assert.equal(a.remedies.find((r) => r.planet === 'Venus'), undefined, 'Venus (strong, lightly combust) needs no remedy');
   assert.match(a.remedies.find((r) => r.planet === 'Jupiter').fast, /No fasting for a child/);
-  assert.match(a.remedies.find((r) => r.planet === 'Saturn').gemAdvice, /^No gemstone for a child/);
+  assert.match(a.remedies.find((r) => r.planet === 'Jupiter').gemAdvice, /^No gemstone for a child/);
   assert.equal(a.fn.Jupiter.nature, 'Benefic', 'Jupiter (5th lord) is good for Leo');
-  assert.equal(a.remedies.find((r) => r.planet === 'Saturn').action, 'calm');
+  assert.equal(a.remedies.find((r) => r.planet === 'Jupiter').action, 'strengthen');
+  // Shadbala: Jupiter is below its minimum (about 87%), Saturn well above it.
+  assert.ok(a.shadbala.Jupiter.ratio < 0.9 && a.shadbala.Saturn.ratio > 1.5);
 });
 
 test('Functional benefics and malefics match the classical (BPHS) table for all 12 Lagnas', () => {
@@ -284,6 +286,38 @@ test('Reference chart: Sade Sati dates, gochar and dasha meanings in both langua
   }
   setLang('hi');
   try { assert.ok(section('gochar').includes('गोचर') && section('ashtakavarga').includes('अष्टकवर्ग') && section('dashaRead').includes('प्रत्यंतर')); } finally { setLang('en'); }
+});
+
+
+// ---------------------------------------------------------------- Shadbala
+const { shadbala, SB_PLANETS } = await import('../js/shadbala.js');
+test('Shadbala reproduces the worked examples in B.V. Raman\'s and V.P. Jain\'s books', () => {
+  const books = [
+    { name: 'V.P. Jain, 13 Sep 1981 01:30 IST, Delhi', utc: Date.UTC(1981, 8, 12, 20, 0, 0), lat: 28 + 39 / 60, lon: 77 + 13 / 60,
+      // Known differences: the book counts Sun (Leo 26°) and Mercury (Virgo 20.5°) as moolatrikona by sign only (+15);
+      // its Mercury cheshta comes from Surya Siddhanta tables (we use modern mean elements).
+      skip: ['sthana:Sun', 'sthana:Mercury', 'cheshta:Mercury'],
+      exp: { sthana: [172.04, 77.17, 184.94, 238.16, 152.98, 198.08, 206.31], dig: [6.59, 12.22, 20.99, 31.97, 31.99, 53.29, 26.67], kala: [81.80, 205.85, 158.08, 210.68, 144.22, 135.89, 139.56],
+        cheshta: [0, 0, 20.93, 28.76, 8.43, 28.18, 5.05], drik: [11.24, -0.32, -5.10, 4.29, 4.32, -2.86, 5.82], rupas: [5.52, 5.78, 6.62, 9.00, 6.27, 7.59, 6.54] } },
+    { name: 'B.V. Raman, 16 Oct 1918 14:22:16 IST, Bangalore (Raman ayanamsa)', utc: Date.UTC(1918, 9, 16, 8, 52, 16), lat: 13, lon: 77 + 35 / 60, sun: 180 + 53 / 60 + 55 / 3600,
+      // The book's Mars dig bala (64.3) is above the 60 maximum; its Mercury cheshta again uses tables.
+      skip: ['dig:Mars', 'cheshta:Mercury'],
+      exp: { sthana: [198, 126.5, 172.06, 279.5, 157.58, 178.2, 177.3], dig: [48.10, 31.56, 64.30, 21.09, 11.50, 15.15, 58.02], kala: [102.98, 202.04, 30.06, 192.79, 211.18, 115.53, 116.97],
+        cheshta: [0, 0, 22.23, 2.3, 35.26, 5.95, 21.14], drik: [15.86, -21.73, 0.95, 15.64, -16.04, 18.47, 7.21], rupas: [7.07, 6.5, 5.1, 8.95, 7.23, 6.27, 6.49] } },
+  ];
+  for (const b of books) {
+    let k = buildKundli({ name: 'x', birthUtc: new Date(b.utc), lat: b.lat, lon: b.lon });
+    if (b.sun) k = buildKundli({ name: 'x', birthUtc: new Date(b.utc), lat: b.lat, lon: b.lon, ayanDelta: b.sun - k.planets.Sun.lon });
+    const r = shadbala(k);
+    for (const [part, vals] of Object.entries(b.exp)) {
+      SB_PLANETS.forEach((p, i) => {
+        if (b.skip.includes(`${part}:${p}`) || part === 'rupas') return;
+        const got = r[p].parts[part];
+        assert.ok(Math.abs(got - vals[i]) <= 1.6, `${b.name}: ${part} of ${p} = ${got.toFixed(2)}, book ${vals[i]}`);
+      });
+    }
+    SB_PLANETS.forEach((p, i) => assert.ok(Math.abs(r[p].rupas - b.exp.rupas[i]) <= 0.35, `${b.name}: ${p} total ${r[p].rupas.toFixed(2)} rupas, book ${b.exp.rupas[i]}`));
+  }
 });
 
 console.log(`\n${passed} tests passed`);

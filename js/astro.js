@@ -124,3 +124,18 @@ export function siderealAt(name, date) {
 export function ayanamsaAt(date) {
   return lahiriTrue(A.MakeTime(date));
 }
+
+// Hour angle of the Sun in hours (0 = local apparent noon, 12 = apparent midnight).
+export function sunHourAngle(date, lat, lon) {
+  return A.HourAngle(A.Body.Sun, A.MakeTime(date), new A.Observer(lat, lon, 0));
+}
+
+// Sunrise before the moment, the sunset after that sunrise, and the next sunrise.
+export function sunDay(date, lat, lon) {
+  const obs = new A.Observer(lat, lon, 0);
+  const rise = sunriseBefore(date, lat, lon);
+  if (!rise) return null;
+  const set = A.SearchRiseSet(A.Body.Sun, obs, -1, A.MakeTime(rise).AddDays(0.01), 1.2);
+  const next = A.SearchRiseSet(A.Body.Sun, obs, +1, A.MakeTime(rise).AddDays(0.5), 1.2);
+  return set && next ? { rise, set: set.date, next: next.date } : null;
+}

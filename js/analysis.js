@@ -5,6 +5,7 @@
 import { norm, angDiff, siderealAt } from './astro.js';
 import { signOf } from './kundli.js';
 import { saturnPhases } from './gochar.js';
+import { shadbala, SB_REQUIRED } from './shadbala.js';
 import {
   SIGNS, SIGN_LORD, EXALT, OWN, MOOLA, FRIENDS, COMBUST_ORB, COMBUST_ORB_RETRO, ASPECTS, DIG_BALA,
   NATURAL_BENEFICS, NATURAL_MALEFICS, PLANET_IN_HOUSE, HOUSE_TOPICS, NODE_AXIS, KETU_SIGN_PAST,
@@ -89,7 +90,7 @@ export function functionalNature(k) {
 
 // ---------------- Strength (simplified, transparent)
 // notes: every factor (localised); neg: the factors that weaken the planet.
-export function planetStrength(k) {
+export function planetStrength(k, sb = null) {
   const out = {};
   const sun = k.planets.Sun;
   const moonSign = k.planets.Moon.sign;
@@ -123,8 +124,12 @@ export function planetStrength(k) {
       else { s -= 8; minus(L(`in ${ord(h)} house (dusthana)`, `${house(h)} में (दुःस्थान)`)); }
     }
     if ([3, 11].includes(h) && NATURAL_MALEFICS.includes(p)) { s += 6; plus(L('malefic in upachaya house', 'उपचय भाव में पाप ग्रह')); }
-    if (DIG_BALA[p] === h) { s += 8; plus(L('directional strength (dig bala)', 'दिशा बल (दिग्बल)')); }
-    if ((DIG_BALA[p] + 6 - 1) % 12 + 1 === h) { s -= 5; minus(L('no directional strength (dig bala zero point)', 'दिग्बल शून्य')); }
+    // Directional and motional strength are measured exactly inside Shadbala; the house-based
+    // shortcut is used only when Shadbala is not available.
+    if (!sb) {
+      if (DIG_BALA[p] === h) { s += 8; plus(L('directional strength (dig bala)', 'दिशा बल (दिग्बल)')); }
+      if ((DIG_BALA[p] + 6 - 1) % 12 + 1 === h) { s -= 5; minus(L('no directional strength (dig bala zero point)', 'दिग्बल शून्य')); }
+    }
     // Combustion
     let combust = false;
     if (COMBUST_ORB[p]) {
@@ -135,7 +140,14 @@ export function planetStrength(k) {
         minus(L(`${deep ? 'deeply ' : ''}combust (${dist.toFixed(1)}° from Sun)`, `${deep ? 'गहरा ' : ''}अस्त (सूर्य से ${dist.toFixed(1)}°)`));
       }
     }
-    if (P.retro && !['Rahu', 'Ketu', 'Sun', 'Moon'].includes(p)) { s += 5; plus(L('retrograde (cheshta bala)', 'वक्री (चेष्टा बल)')); }
+    if (!sb && P.retro && !['Rahu', 'Ketu', 'Sun', 'Moon'].includes(p)) { s += 5; plus(L('retrograde (cheshta bala)', 'वक्री (चेष्टा बल)')); }
+    // Shadbala: the classical six-fold strength against the minimum the planet needs.
+    if (sb && sb[p]) {
+      const r = sb[p].ratio, got = sb[p].rupas.toFixed(1), need = SB_REQUIRED[p];
+      s += Math.max(-15, Math.min(15, (r - 1) * 40));
+      const t = L(`Shadbala ${got} of ${need} rupas needed (${Math.round(r * 100)}%)`, `षड्बल ${got}, आवश्यक ${need} रूप (${Math.round(r * 100)}%)`);
+      (r < 1 ? minus : plus)(t);
+    }
     // Navamsa
     const d9 = P.vargas.D9;
     if (d9 === P.sign) { s += 10; plus(L('vargottama (same sign in D1 and D9)', 'वर्गोत्तम (D1 और D9 में एक ही राशि)')); }
@@ -657,9 +669,10 @@ export function luckyFactors(k, fn) {
 
 export function fullAnalysis(k, now = new Date()) {
   const fn = functionalNature(k);
-  const strength = planetStrength(k);
+  const sb = shadbala(k);
+  const strength = planetStrength(k, sb);
   return {
-    fn, strength,
+    fn, strength, shadbala: sb,
     houseEffects: houseEffects(k, strength, fn),
     houses: houseReport(k, strength),
     doshas: doshas(k, strength, now),
