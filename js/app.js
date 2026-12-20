@@ -216,7 +216,7 @@ function render() {
     doshas: doshaSec(a, d),
     yogas: yogaSec(a) + karmaSec(a),
     dasha: dashaSec(k, a, cd) + gocharSec(k, av),
-    remedies: remedySec(k, a),
+    remedies: gemSec(k, a) + remedySec(k, a),
     learn: tutorialsSec(),
   };
   const active = content[sessionStorage.getItem(TAB_KEY)] ? sessionStorage.getItem(TAB_KEY) : 'overview';
@@ -288,7 +288,7 @@ function overview(k, a, cd, d) {
       ${L('Doshas found', 'पाए गए दोष')}: ${present.length ? present.map((x) => `<b>${esc(x.name)}</b>${x.severity ? ` (${esc(tv(x.severity))})` : ''}`).join(', ') : L('none significant', 'कोई महत्वपूर्ण नहीं')}.
       ${L(`Yogas: ${a.yogas.filter((y) => y.good).length} favourable combinations detected.`, `योग: ${a.yogas.filter((y) => y.good).length} शुभ योग मिले।`)}</p>
       ${k.input.warTime ? `<p class="warn">${esc(k.input.warTime)}</p>` : ''}
-      <p><b>${L('Favourable:', 'अनुकूल:')}</b> ${L('day', 'दिन')} ${a.lucky.day}, ${L('deity', 'देवता')} ${a.lucky.deity}; ${L('supportive gemstones for this ascendant', 'इस लग्न के लिए सहायक रत्न')}: ${a.lucky.gems.join(', ')} ${L('(only after expert advice)', '(केवल विशेषज्ञ की सलाह के बाद)')}.</p>
+      <p><b>${L('Favourable:', 'अनुकूल:')}</b> ${L('day', 'दिन')} ${a.lucky.day}, ${L('deity', 'देवता')} ${a.lucky.deity}${(() => { const m = a.gems.stones.find((x) => x.main); return m ? `; ${L('main gemstone', 'मुख्य रत्न')}: ${esc(m.gemName)} (${pn(m.planet)}${m.verdict === 'optional' ? L(', optional as it is already strong', ', वैकल्पिक क्योंकि पहले से बलवान') : ''}) <a href="#" data-goto="remedies:sec-gems">${L('details', 'विवरण')}</a>` : ''; })()}.</p>
     </div>
   </section>`;
 }
@@ -495,6 +495,33 @@ function karmaSec(a) {
   return `<section id="sec-karma" class="card"><h2><span class="ic">♾️</span>${L('Past-life karma reflected in this life', 'इस जीवन में पूर्वजन्म के कर्म का प्रतिबिंब')}</h2>
     ${learn('karma')}
     ${a.karmic.items.map((it) => `<article><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></article>`).join('')}
+  </section>`;
+}
+
+// ---------------- Gemstones (textbook stones with a plain verdict each)
+function gemSec(k, a) {
+  const G = a.gems;
+  if (!G) return '';
+  const head = `<h2><span class="ic">💍</span>${L('Your gemstones', 'आपके रत्न')}</h2>${learn('gems', L('How gemstones are chosen', 'रत्न कैसे चुने जाते हैं'))}`;
+  if (G.child) return `<section id="sec-gems" class="card">${head}<p>${L('No gemstone for a child under 12. The stones below can be considered after that age; until then mantra and daan done by the parents are enough.', '12 वर्ष से कम उम्र के बच्चे के लिए कोई रत्न नहीं। नीचे के रत्न उस उम्र के बाद देखे जा सकते हैं; तब तक माता-पिता द्वारा मंत्र और दान पर्याप्त हैं।')}</p>${G.stones.map((s) => `<p>• <b>${esc(s.gemName)}</b> (${pn(s.planet)})</p>`).join('')}</section>`;
+  const V = {
+    recommended: ['✅', L('Recommended', 'सलाह दी जाती है')], optional: ['➖', L('Optional, not needed', 'वैकल्पिक, ज़रूरी नहीं')],
+    caution: ['⚠️', L('Only after a trial and an astrologer\'s check', 'केवल परीक्षण और ज्योतिषी की जाँच के बाद')], avoid: ['⛔', L('Do not wear', 'न पहनें')],
+  };
+  const cards = G.stones.map((s) => `<article class="gem ${s.verdict}${s.main ? ' main' : ''}">
+    <h3>${V[s.verdict][0]} ${esc(s.gemName)} <small>${L(`for ${s.planet}`, `${pn(s.planet)} के लिए`)}</small> <span class="pill ${s.verdict}">${V[s.verdict][1]}</span>${s.main ? ` <span class="pill">${L('main stone', 'मुख्य रत्न')}</span>` : ''}</h3>
+    <p><b>${L('Why this stone', 'यह रत्न क्यों')}:</b> ${L(`${s.planet} is`, `${pn(s.planet)}:`)} ${s.roles.map((r) => G.roleText(r)).join(L('; and ', '; और '))}${L('.', '।')}</p>
+    <p>${s.strengthText}</p>
+    ${s.cautions.length ? `<p class="warn"><b>${L('Caution', 'सावधानी')}:</b> ${esc(s.cautions.join('; '))}${L('.', '।')} ${s.verdict === 'avoid' ? L('A stone would strengthen its harmful side, so rely on mantra and daan.', 'रत्न इसके हानिकारक पक्ष को बढ़ाएगा, इसलिए मंत्र और दान करें।') : L('Wear it only if a trial period goes well and an astrologer confirms.', 'परीक्षण अवधि ठीक रहे और ज्योतिषी पुष्टि करें, तभी पहनें।')}</p>` : ''}
+    ${s.verdict !== 'avoid' ? `<p class="meta"><b>${L('How to wear', 'कैसे पहनें')}:</b> ${esc(L(`${s.metal}, ${s.finger.toLowerCase()}, ${s.wear}. Cheaper substitute: ${s.upratna}.`, `${s.metal}, ${s.finger} उंगली, ${s.wear}। सस्ता विकल्प: ${s.upratna}।`))}</p>` : ''}
+  </article>`).join('');
+  const conflicts = G.conflicts.length ? `<p class="warn">${G.conflicts.map(([x, y]) => L(`Do not wear ${G.stones.find((s) => s.planet === x).gemName} and ${G.stones.find((s) => s.planet === y).gemName} together: ${x} and ${y} are natural enemies.`, `${G.stones.find((s) => s.planet === x).gemName} और ${G.stones.find((s) => s.planet === y).gemName} एक साथ न पहनें: ${pn(x)} और ${pn(y)} स्वाभाविक शत्रु हैं।`)).join(' ')}</p>` : '';
+  const main = G.stones.find((s) => s.main);
+  return `<section id="sec-gems" class="card">${head}
+    <p class="hint">${L('These are the classical "textbook" stones for your chart: of your Yogakaraka, your Lagna lord, and the lords of your 5th and 9th houses. A stone <b>strengthens</b> its planet, so it is only for planets that are good for your Lagna. ✅ Recommended = good for you and not already strong. ➖ Optional = good for you but already strong, so not needed. ⚠️ = good for you, but something in your chart calls for a trial first. ⛔ = do not wear.', 'ये आपकी कुंडली के शास्त्रीय रत्न हैं: आपके योगकारक, लग्नेश, और पाँचवें व नौवें भाव के स्वामियों के। रत्न अपने ग्रह को <b>मज़बूत</b> करता है, इसलिए केवल उन ग्रहों के लिए है जो आपके लग्न के लिए शुभ हैं। ✅ सलाह = आपके लिए शुभ और पहले से बहुत बलवान नहीं। ➖ वैकल्पिक = शुभ पर पहले से बलवान, इसलिए ज़रूरी नहीं। ⚠️ = शुभ, पर कुंडली की किसी बात के कारण पहले परीक्षण चाहिए। ⛔ = न पहनें।')}</p>
+    ${main ? `<p><b>${L('In short', 'संक्षेप में')}:</b> ${main.verdict === 'recommended' ? L(`your main stone is <b>${esc(main.gemName)}</b> (${main.planet}).`, `आपका मुख्य रत्न <b>${esc(main.gemName)}</b> (${pn(main.planet)}) है।`) : L(`your main stone would be <b>${esc(main.gemName)}</b> (${main.planet}), but ${main.planet} is already strong, so it is optional.`, `आपका मुख्य रत्न <b>${esc(main.gemName)}</b> (${pn(main.planet)}) होगा, पर ${pn(main.planet)} पहले से बलवान हैं, इसलिए यह वैकल्पिक है।`)}</p>` : `<p>${L('No stone is clearly safe for your chart; mantra, daan and good conduct are the better remedies.', 'आपकी कुंडली के लिए कोई रत्न स्पष्ट रूप से सुरक्षित नहीं; मंत्र, दान और अच्छा आचरण बेहतर उपाय हैं।')}</p>`}
+    ${cards}${conflicts}
+    <p class="hint">${L('For every stone: buy a natural, untreated stone with a lab certificate; keep it with you for 3 days as a trial (traditionally essential for Blue Sapphire) and stop if sleep, health or mood worsen; wear it touching the skin. A gemstone is a support, not a cure: consult a qualified astrologer before wearing.', 'हर रत्न के लिए: लैब प्रमाणपत्र वाला प्राकृतिक, बिना ट्रीटमेंट का रत्न लें; परीक्षण के लिए 3 दिन अपने पास रखें (नीलम के लिए परंपरा से ज़रूरी) और नींद, स्वास्थ्य या मन बिगड़े तो बंद करें; त्वचा को छूता हुआ पहनें। रत्न सहारा है, इलाज नहीं: पहनने से पहले योग्य ज्योतिषी से सलाह लें।')}</p>
   </section>`;
 }
 
@@ -803,6 +830,7 @@ function tutorialsSec() {
     ${T('yogas', L('What is a yoga?', 'योग क्या है?'), section('yogas'))}
     ${T('karma', L('Past-life karma in the chart', 'कुंडली में पूर्वजन्म का कर्म'), section('karma'))}
     ${T('remedies', L('How remedies work', 'उपाय कैसे काम करते हैं'), section('remedies'))}
+    ${T('gems', L('How gemstones are chosen', 'रत्न कैसे चुने जाते हैं'), section('gems'))}
     <h3 class="sub">${L('Jyotish words in simple language', 'ज्योतिष के शब्द सरल भाषा में')}</h3>
     <dl class="glossary">${glossary().map(([term, def]) => `<dt>${term}</dt><dd>${def}</dd>`).join('')}</dl>
   </section>`;
