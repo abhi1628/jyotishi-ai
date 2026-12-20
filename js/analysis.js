@@ -6,6 +6,7 @@ import { norm, angDiff, siderealAt } from './astro.js';
 import { signOf } from './kundli.js';
 import { saturnPhases } from './gochar.js';
 import { shadbala, SB_REQUIRED } from './shadbala.js';
+import { gemPlan, gemLine } from './gems.js';
 import {
   SIGNS, SIGN_LORD, EXALT, OWN, MOOLA, FRIENDS, COMBUST_ORB, COMBUST_ORB_RETRO, ASPECTS, DIG_BALA,
   NATURAL_BENEFICS, NATURAL_MALEFICS, PLANET_IN_HOUSE, HOUSE_TOPICS, NODE_AXIS, KETU_SIGN_PAST,
@@ -624,7 +625,7 @@ export const remedyAction = (nature) => (['Benefic', 'Yogakaraka'].includes(natu
 
 // ---------------- Remedies for weak planets
 export const ageAt = (k, now = new Date()) => (now - new Date(k.input.birthUtc)) / (365.2425 * 864e5);
-export function remedies(k, strength, fn, now = new Date()) {
+export function remedies(k, strength, fn, now = new Date(), plan = null) {
   const out = [];
   const age = ageAt(k, now);
   for (const p of Object.keys(k.planets)) {
@@ -633,21 +634,12 @@ export function remedies(k, strength, fn, now = new Date()) {
     const needs = st.score < 45 || (st.combust && st.score < 60) || st.dignity === 'Debilitated';
     if (!needs) continue;
     const r = remedyOf(p);
-    const gemOk = ['Benefic', 'Yogakaraka'].includes(nature);
     out.push({
       planet: p, score: st.score, nature, reasons: st.neg,
       ...r,
       fast: fastPlan(p, age),
       why: natureWhy(k, fn, p), action: remedyAction(nature),
-      gemAdvice: age < 12
-        ? L('No gemstone for a child under 12; mantra and daan done by the parents are enough.', '12 वर्ष से कम उम्र के बच्चे को रत्न न पहनाएँ; माता-पिता द्वारा मंत्र और दान पर्याप्त हैं।')
-        : nature === 'Neutral'
-        ? L(`A gemstone is not needed for ${p}: it is neutral for your ascendant, so mantra, daan and lifestyle remedies are enough.`, `${pn(p)} के लिए रत्न की ज़रूरत नहीं: आपके लग्न के लिए यह सम ग्रह है, इसलिए मंत्र, दान और जीवनशैली के उपाय पर्याप्त हैं।`)
-        : gemOk
-        ? L(`${r.gem} can be worn because ${p} is a functional ${nature.toLowerCase()} for your ascendant. Alternative: ${r.upratna}. Wear in ${r.metal.toLowerCase()} on the ${r.finger.toLowerCase()}, ${r.wear}, after energising with the mantra. Consult an astrologer before wearing.`,
-          `${r.gem} पहना जा सकता है क्योंकि ${pn(p)} आपके लग्न के लिए ${tv(nature)} ग्रह हैं। विकल्प: ${r.upratna}। ${r.metal} में, ${r.finger} उंगली में, ${r.wear}, मंत्र से अभिमंत्रित करके पहनें। पहनने से पहले ज्योतिषी से सलाह लें।`)
-        : L(`Do NOT wear ${r.gem.split(':')[0]} for ${p}: it is functionally ${nature.toLowerCase()} for your ascendant and a gemstone would amplify its negative side. Rely on mantra, daan and lifestyle remedies instead.`,
-          `${pn(p)} के लिए ${r.gem.split(':')[0]} न पहनें: आपके लग्न के लिए यह ${tv(nature)} ग्रह है और रत्न इसके नकारात्मक पक्ष को बढ़ा देगा। इसके बजाय मंत्र, दान और जीवनशैली के उपाय करें।`),
+      gemAdvice: gemLine(plan, p, nature),
     });
   }
   return out.sort((a, b) => a.score - b.score);
@@ -671,14 +663,15 @@ export function fullAnalysis(k, now = new Date()) {
   const fn = functionalNature(k);
   const sb = shadbala(k);
   const strength = planetStrength(k, sb);
+  const gems = gemPlan(k, { fn, strength, shadbala: sb }, ageAt(k, now));
   return {
-    fn, strength, shadbala: sb,
+    fn, strength, shadbala: sb, gems,
     houseEffects: houseEffects(k, strength, fn),
     houses: houseReport(k, strength),
     doshas: doshas(k, strength, now),
     yogas: yogas(k, strength, fn),
     karmic: karmic(k, strength),
-    remedies: remedies(k, strength, fn, now),
+    remedies: remedies(k, strength, fn, now, gems),
     ageYears: ageAt(k, now),
     lucky: luckyFactors(k, fn),
   };

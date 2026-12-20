@@ -320,4 +320,33 @@ test('Shadbala reproduces the worked examples in B.V. Raman\'s and V.P. Jain\'s 
   }
 });
 
+
+// ---------------------------------------------------------------- Gemstones
+test('Gemstones: textbook stones with plain verdicts; Saloni (Aquarius) gets Diamond as the main stone', () => {
+  const { utc, offsetMinutes } = localToUtc({ year: 1991, month: 10, day: 4, hour: 16, minute: 0, second: 0 }, 'Asia/Kolkata');
+  const k = buildKundli({ name: 'Saloni', birthUtc: utc, lat: 27.0983, lon: 84.5492, tz: 'Asia/Kolkata', offsetMinutes });
+  const a = fullAnalysis(k, NOW);
+  assert.equal(SIGNS[k.lagna.sign], 'Aquarius');
+  const v = Object.fromEntries(a.gems.stones.map((s) => [s.planet, s.verdict]));
+  assert.equal(a.gems.main, 'Venus');                       // Yogakaraka and 9th lord
+  assert.equal(v.Venus, 'optional');                        // already strong: not needed, optional
+  assert.equal(v.Mercury, 'caution');                       // owns and sits in the 8th, deeply combust
+  assert.ok(/caution/.test(a.remedies.find((r) => r.planet === 'Mercury').gemAdvice));
+  for (const lang of ['en', 'hi']) {
+    setLang(lang);
+    try {
+      for (const f of fixtures) {
+        const kk = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+        const aa = fullAnalysis(kk, NOW);
+        for (const s of aa.gems.stones) {
+          if (aa.fn[s.planet].nature === 'Malefic' && !s.roles.includes('lagna')) assert.equal(s.verdict, 'avoid', `${f.name}: stone for a malefic`);
+          if (s.verdict === 'optional') assert.equal(aa.strength[s.planet].label, 'Strong');
+          if (lang === 'hi') assert.ok(!/[A-Za-z]{4,}/.test([s.strengthText, ...s.cautions].join(' ')), `untranslated gem text: ${s.strengthText} ${s.cautions}`);
+        }
+        for (const r of aa.remedies) if (aa.fn[r.planet].nature === 'Malefic') assert.ok(/Do NOT wear|न पहनें|No gemstone|12 वर्ष/.test(r.gemAdvice), `${f.name}: gem for malefic ${r.planet}`);
+      }
+    } finally { setLang('en'); }
+  }
+});
+
 console.log(`\n${passed} tests passed`);
