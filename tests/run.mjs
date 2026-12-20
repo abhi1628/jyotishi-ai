@@ -221,4 +221,69 @@ test('Functional benefics and malefics match the classical (BPHS) table for all 
   }
 });
 
+
+// ---------------------------------------------------------------- Ashtakavarga, Gochar, dasha meanings
+const { ashtakavarga, AV_TOTAL } = await import('../js/ashtakavarga.js');
+const { signSpans, gochar, sadeSatiCycles } = await import('../js/gochar.js');
+const { mahaMeaning, antarMeaning, pratyMeaning } = await import('../js/dasha-read.js');
+const avFixtures = JSON.parse(fs.readFileSync(new URL('./ashtakavarga-fixtures.json', import.meta.url), 'utf8'));
+
+test(`Ashtakavarga matches PyJHora (independent implementation) on ${avFixtures.length} charts; totals 337`, () => {
+  for (const f of fixtures) {
+    const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+    const av = ashtakavarga(k);
+    const ref = avFixtures.find((x) => x.name === f.name);
+    for (const [p, row] of Object.entries(av.bav)) {
+      assert.equal(row.reduce((s, v) => s + v, 0), AV_TOTAL[p], `${f.name} ${p} total`);
+      assert.deepEqual(row, ref.bav[p], `${f.name} ${p} BAV`);
+    }
+    assert.deepEqual(av.sav, ref.sav, `${f.name} SAV`);
+    assert.equal(av.sav.reduce((s, v) => s + v, 0), 337);
+  }
+});
+
+test('Transit sign changes match published dates (Saturn, Jupiter, Rahu)', () => {
+  const day = (d) => d.toISOString().slice(0, 10);
+  const sat = signSpans('Saturn', new Date('2024-06-01'), new Date('2027-12-31'));
+  // Saturn entered sidereal Pisces on 29 Mar 2025 and enters Aries on 3 Jun 2027.
+  assert.equal(SIGNS[sat[1].sign], 'Pisces'); assert.equal(day(sat[1].start), '2025-03-29');
+  assert.equal(SIGNS[sat[2].sign], 'Aries'); assert.equal(day(sat[2].start), '2027-06-03');
+  // Jupiter entered sidereal Gemini on 14 May 2025.
+  const jup = signSpans('Jupiter', new Date('2025-04-01'), new Date('2025-06-01'));
+  assert.equal(SIGNS[jup[1].sign], 'Gemini'); assert.equal(day(jup[1].start), '2025-05-14');
+  // Mean Rahu entered Aquarius on 18 May 2025.
+  const ra = signSpans('Rahu', new Date('2025-04-01'), new Date('2025-06-30'));
+  assert.equal(SIGNS[ra[1].sign], 'Aquarius'); assert.equal(day(ra[1].start), '2025-05-18');
+});
+
+test('Reference chart: Sade Sati dates, gochar and dasha meanings in both languages', () => {
+  const { utc, offsetMinutes } = localToUtc({ year: 2017, month: 12, day: 18, hour: 22, minute: 18, second: 0 }, 'Asia/Kolkata');
+  const k = buildKundli({ name: 'Ref', birthUtc: utc, lat: 23.1667, lon: 79.95, tz: 'Asia/Kolkata', offsetMinutes });
+  const a = fullAnalysis(k, NOW);
+  const c = sadeSatiCycles(k, utc, 40);
+  // Moon in Sagittarius: Saturn left Sagittarius-Capricorn for Aquarius on 17 Jan 2023.
+  assert.ok(c[0].open); assert.equal(c[0].end.toISOString().slice(0, 10), '2023-01-17');
+  const g = gochar(k, ashtakavarga(k), NOW);
+  assert.deepEqual(g.map((x) => [x.planet, SIGNS[x.sign], x.fromMoon]), [['Saturn', 'Pisces', 4], ['Jupiter', 'Leo', 9], ['Rahu', 'Capricorn', 2], ['Ketu', 'Cancer', 8]]);
+  const latin = /[A-Za-z]{4,}/;
+  for (const lang of ['en', 'hi']) {
+    setLang(lang);
+    try {
+      for (const m of k.dasha.maha) {
+        const mm = mahaMeaning(k, a, m.lord);
+        assert.ok(mm.text.length > 80);
+        for (const s of m.sub) {
+          const am = antarMeaning(k, a, m.lord, s.lord);
+          if (lang === 'hi') {
+            assert.ok(!latin.test(mm.text + am.text + pratyMeaning(k, a, s.lord)), `untranslated: ${mm.text} ${am.text}`);
+            assert.ok(!/\d+(रे|वें|था|ठे)\b/.test(mm.text + am.text));
+          }
+        }
+      }
+    } finally { setLang('en'); }
+  }
+  setLang('hi');
+  try { assert.ok(section('gochar').includes('गोचर') && section('ashtakavarga').includes('अष्टकवर्ग') && section('dashaRead').includes('प्रत्यंतर')); } finally { setLang('en'); }
+});
+
 console.log(`\n${passed} tests passed`);

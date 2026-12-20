@@ -6,9 +6,12 @@ import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } f
 import { northIndian, southIndian, chartItems } from './charts.js';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
-import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, list, tv, fmtDate } from './i18n.js';
+import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, houseNom, list, tv, fmtDate } from './i18n.js';
 import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, dashaShort, vargaHouse } from './explain.js';
 import { birthTimeCheck, areaSignals } from './confidence.js';
+import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
+import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
+import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -179,7 +182,7 @@ function tabs() {
   return [
     ['overview', '🪔', L('Summary', 'सार')], ['charts', '🔯', L('Charts', 'कुंडली')], ['life', '🧭', L('Life areas', 'जीवन-क्षेत्र')],
     ['health', '🌿', L('Health', 'स्वास्थ्य')], ['planets', '🪐', L('Planets & houses', 'ग्रह और भाव')], ['doshas', '⚠️', L('Doshas', 'दोष')],
-    ['yogas', '🌟', L('Yogas & karma', 'योग और कर्म')], ['dasha', '⏳', L('Dasha', 'दशा')], ['remedies', '💎', L('Remedies', 'उपाय')],
+    ['yogas', '🌟', L('Yogas & karma', 'योग और कर्म')], ['dasha', '⏳', L('Dasha & transits', 'दशा और गोचर')], ['remedies', '💎', L('Remedies', 'उपाय')],
     ['learn', '📖', L('Tutorials', 'सीखें')],
   ];
 }
@@ -202,15 +205,16 @@ function render() {
   el.hidden = false;
   const cd = currentDasha(k.dasha);
   current.check = birthTimeCheck(k);
+  const av = ashtakavarga(k);
   const content = {
     overview: overview(k, a, cd, d) + kingSec(d),
-    charts: charts(k) + vargaSec(k),
+    charts: charts(k) + vargaSec(k) + avSec(k, av),
     life: lifeSec(d),
     health: healthSec(d),
     planets: planetsTable(k, a) + effects(k, a) + relationSec(d) + housesSec(k, a),
     doshas: doshaSec(a, d),
     yogas: yogaSec(a) + karmaSec(a),
-    dasha: dashaSec(k, cd),
+    dasha: dashaSec(k, a, cd) + gocharSec(k, av),
     remedies: remedySec(k, a),
     learn: tutorialsSec(),
   };
@@ -231,9 +235,8 @@ function render() {
     if (g) { e.preventDefault(); const [tab, anchor] = g.dataset.goto.split(':'); showTab(tab, anchor); }
   };
   $('#toggle-style').onclick = () => { chartStyle = chartStyle === 'north' ? 'south' : 'north'; localStorage.setItem('jyotishi-ai.style', chartStyle); render(); };
-  $('#print').onclick = () => { el.querySelectorAll('details').forEach((x) => { x.open = true; }); window.print(); };
+  $('#print').onclick = () => { el.querySelectorAll('details:not(.pd), details.pd.cur').forEach((x) => { x.open = true; }); window.print(); };
   $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); $('#varga-explain').innerHTML = vargaText(e.target.value) + chartReading(k, e.target.value); };
-  el.querySelectorAll('.dasha-row').forEach((r) => r.addEventListener('click', () => r.nextElementSibling.classList.toggle('open')));
 }
 
 function overview(k, a, cd, d) {
@@ -515,32 +518,143 @@ function remedySec(k, a) {
   </section>`;
 }
 
-function dashaSec(k, cd) {
+function dashaSec(k, a, cd) {
   const now = new Date();
-  const rows = k.dasha.maha.map((m) => {
-    const active = m.start <= now && now < m.end;
-    return `<tr class="dasha-row ${active ? 'active' : ''}"><td><b>${pn(m.lord)}</b></td><td>${fmtDate(m.start)}</td><td>${fmtDate(m.end)}</td><td>${mdText(m.lord)}</td></tr>
-      <tr class="sub ${active ? 'open' : ''}"><td colspan="4"><div class="antar">${m.sub.map((s) => `<span class="${s.start <= now && now < s.end ? 'active' : ''}">${pn(m.lord)}–${pn(s.lord)}: ${fmtDate(s.start)} → ${fmtDate(s.end)}</span>`).join('')}</div></td></tr>`;
-  }).join('');
-  const [md, ad] = cd;
-  let nowText = '';
+  const isNow = (x) => x.start <= now && now < x.end;
+  const range = (x) => `${fmtDate(x.start)} – ${fmtDate(x.end)}`;
+  const toneIcon = { good: '🟢', neutral: '🟡', bad: '🔴' };
+  const [md, ad, pd] = cd;
+  let nowCard = '';
   if (md) {
-    const h = k.planets[md.lord].house;
-    nowText = L(`<b>Right now</b> you are in the <b>${md.lord} Mahadasha</b> (the big chapter, ${fmtDate(md.start)} to ${fmtDate(md.end)}). ${md.lord} sits in your ${ord(h)} house, so this chapter brings ${houseShort(h)} into focus. ${mdText(md.lord)}`,
-      `<b>अभी</b> आप <b>${pn(md.lord)} महादशा</b> में हैं (बड़ा अध्याय, ${fmtDate(md.start)} से ${fmtDate(md.end)})। ${pn(md.lord)} आपके ${house(h)} में हैं, इसलिए यह अध्याय ${houseShort(h)} को आगे लाता है। ${mdText(md.lord)}`);
-    if (ad) {
-      const h2 = k.planets[ad.lord].house;
-      nowText += ' ' + L(`Within it, the <b>${ad.lord} Antardasha</b> runs until ${fmtDate(ad.end)}: ${ad.lord} is in your ${ord(h2)} house, so for these months ${houseShort(h2)} are especially active.`,
-        `इसके भीतर <b>${pn(ad.lord)} अंतर्दशा</b> ${fmtDate(ad.end)} तक चल रही है: ${pn(ad.lord)} आपके ${house(h2)} में हैं, इसलिए इन महीनों में ${houseShort(h2)} विशेष रूप से सक्रिय रहेंगे।`);
-    }
+    const mm = mahaMeaning(k, a, md.lord);
+    const am = ad && antarMeaning(k, a, md.lord, ad.lord);
+    nowCard = `<div class="now-period">
+      <h3>${L('Where you are now', 'आप अभी कहाँ हैं')}</h3>
+      <div class="lvl ${mm.tone}"><b>${L(`Mahadasha: ${md.lord}`, `महादशा: ${pn(md.lord)}`)}</b> <span class="dates">${range(md)}</span><p>${mm.text}</p></div>
+      ${am ? `<div class="lvl ${am.tone}"><b>${L(`Antardasha: ${ad.lord}`, `अंतर्दशा: ${pn(ad.lord)}`)}</b> <span class="dates">${range(ad)}</span><p>${am.text}</p></div>` : ''}
+      ${pd ? `<div class="lvl"><b>${L(`Pratyantar: ${pd.lord}`, `प्रत्यंतर: ${pn(pd.lord)}`)}</b> <span class="dates">${range(pd)}</span><p>${L('In focus these weeks', 'इन हफ़्तों में ध्यान में')}: ${pratyMeaning(k, a, pd.lord)}${L('.', '।')}</p></div>` : ''}
+    </div>`;
   }
-  return `<section id="sec-dasha" class="card"><h2><span class="ic">⏳</span>${L('Vimshottari Dasha', 'विंशोत्तरी दशा')}</h2>
-    ${learn('dasha', L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?'))}
+  const timeline = k.dasha.maha.map((m) => {
+    const mm = mahaMeaning(k, a, m.lord);
+    const past = m.end < now;
+    const antars = m.sub.map((s) => {
+      const am = antarMeaning(k, a, m.lord, s.lord);
+      const pr = s.sub.map((p) => `<li class="${isNow(p) ? 'active' : ''}"><b>${pn(p.lord)}</b> ${range(p)}: ${pratyMeaning(k, a, p.lord)}</li>`).join('');
+      return `<details class="antar-d ${isNow(s) ? 'cur' : ''}" ${isNow(s) ? 'open' : ''}><summary>${toneIcon[am.tone]} <b>${pn(m.lord)}–${pn(s.lord)}</b> <span class="dates">${range(s)}</span></summary>
+        <p>${am.text}</p>
+        <details class="pd ${isNow(s) ? 'cur' : ''}"><summary>${L('Pratyantar (smaller periods)', 'प्रत्यंतर (छोटी अवधियाँ)')}</summary><ul class="praty">${pr}</ul></details>
+      </details>`;
+    }).join('');
+    return `<details class="maha-d ${isNow(m) ? 'cur' : ''} ${past ? 'past' : ''}" ${isNow(m) ? 'open' : ''}>
+      <summary>${toneIcon[mm.tone]} <b>${L(`${m.lord} Mahadasha`, `${pn(m.lord)} महादशा`)}</b> <span class="dates">${range(m)}</span>${isNow(m) ? ` <span class="pill">${L('now', 'अभी')}</span>` : ''}</summary>
+      <p>${mm.text}</p><p class="hint">${L('General theme', 'सामान्य विषय')}: ${mdText(m.lord)}</p>
+      <h4>${L('Antardashas (sub-periods)', 'अंतर्दशाएँ (उप-अवधियाँ)')}</h4>${antars}
+    </details>`;
+  }).join('');
+  return `<section id="sec-dasha" class="card"><h2><span class="ic">⏳</span>${L('Vimshottari Dasha: your life timeline', 'विंशोत्तरी दशा: आपके जीवन की समयरेखा')}</h2>
+    ${learn('dasha', L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?'))} ${learn('dashaRead', L('How each period is explained', 'हर अवधि कैसे समझाई जाती है'))}
     <p>${L(`Balance at birth: ${k.dasha.balance.lord} dasha, ${k.dasha.balance.years.toFixed(2)} years.`, `जन्म के समय शेष: ${pn(k.dasha.balance.lord)} दशा, ${k.dasha.balance.years.toFixed(2)} वर्ष।`)}</p>
-    ${nowText ? `<p class="now">${nowText}</p>` : ''}
-    <div class="scroll"><table class="dasha"><thead><tr><th>${L('Mahadasha', 'महादशा')}</th><th>${L('From', 'से')}</th><th>${L('To', 'तक')}</th><th>${L('Theme', 'विषय')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">${L('Click a Mahadasha to see its Antardashas.', 'अंतर्दशाएँ देखने के लिए किसी महादशा पर क्लिक करें।')}</p>
+    ${nowCard}
+    <p class="hint">${L('🟢 = supportive period (its planet is good for you, or works well with the Mahadasha planet). 🟡 = mixed: results depend on effort. 🔴 = demanding period: its planet is a troublemaker for you or sits in a 6-8-12 position from the Mahadasha planet; go slowly on big decisions. Tap a period to read what it means for you and why.', '🟢 = सहायक अवधि (उसका ग्रह आपके लिए शुभ है, या महादशा के ग्रह के साथ अच्छा काम करता है)। 🟡 = मिली-जुली: फल प्रयास पर निर्भर। 🔴 = कठिन अवधि: उसका ग्रह आपके लिए कष्टकारी है या महादशा के ग्रह से 6-8-12 स्थान पर है; बड़े निर्णय धीरे लें। कोई अवधि खोलकर पढ़ें कि आपके लिए उसका क्या अर्थ है और क्यों।')}</p>
+    <div class="timeline">${timeline}</div>
+  </section>`;
+}
+
+// ---------------- Gochar (transits) and Sade Sati with exact dates
+function gocharSec(k, av) {
+  const now = new Date();
+  const g = gochar(k, av, now);
+  const V = {
+    good: ['✅', L('Favourable', 'अनुकूल')], mixed: ['⚖️', L('Mixed', 'मिला-जुला')], hard: ['⚠️', L('Challenging', 'चुनौतीपूर्ण')],
+  };
+  const cards = g.map((x) => {
+    const p = x.planet;
+    const goodList = GOCHAR_GOOD[p].map(ord);
+    const when = L(`since ${x.since ? fmtDate(x.since) : '…'}, until ${x.until ? fmtDate(x.until) : '…'}${x.next != null ? `, then ${SIGNS[x.next]}` : ''}`, `${x.since ? fmtDate(x.since) : '…'} से ${x.until ? fmtDate(x.until) : '…'} तक${x.next != null ? `, फिर ${sn(x.next)}` : ''}`);
+    const retro = x.retro && !['Rahu', 'Ketu'].includes(p) ? L(' It is retrograde (moving backwards) now.', ' अभी वक्री (उल्टी चाल) हैं।') : '';
+    const rule = L(`Classical rule: ${p} gives good results in the ${list(goodList)} from the Moon; the ${ord(x.fromMoon)} ${x.good ? 'is' : 'is not'} one of them.`,
+      `शास्त्रीय नियम: ${pn(p)} चंद्र से ${list(goodList)} स्थान पर अच्छे फल देते हैं; यह स्थान ${x.good ? 'इनमें से एक है' : 'इनमें नहीं है'}।`);
+    const pts = x.points == null ? '' : ' ' + L(`In your Ashtakavarga, ${p} has ${x.points} of 8 points in ${SIGNS[x.sign]} (4 or more = supported).`, `आपके अष्टकवर्ग में ${pn(p)} के ${sn(x.sign)} में 8 में से ${x.points} अंक हैं (4 या अधिक = सहारा)।`);
+    const so = {
+      good: L(`So this transit supports ${houseShort(x.fromLagna)}.`, `इसलिए यह गोचर इन विषयों को सहारा देता है।`),
+      mixed: L(`So results in ${houseShort(x.fromLagna)} come with effort.`, `इसलिए इन विषयों में फल प्रयास से मिलते हैं।`),
+      hard: L(`So go slowly on big decisions about ${houseShort(x.fromLagna)} until it moves on.`, `इसलिए इसके राशि बदलने तक इन विषयों से जुड़े बड़े निर्णय धीरे लें।`),
+    }[x.verdict];
+    return `<article class="transit ${x.verdict}"><h3>${V[x.verdict][0]} ${L(`${p} in ${SIGNS[x.sign]}`, `${pn(p)} ${sn(x.sign)} में`)} <span class="pill ${x.verdict}">${V[x.verdict][1]}</span></h3>
+      <p class="dates">${when}</p>
+      <p>${L(`That is the ${ord(x.fromMoon)} sign from your Moon and your ${ord(x.fromLagna)} house from Lagna, which rules ${houseShort(x.fromLagna)}.`, `यह आपकी चंद्र राशि से ${ord(x.fromMoon)} स्थान पर और लग्न से आपके ${house(x.fromLagna)} में है, जिसके विषय हैं: ${houseShort(x.fromLagna)}।`)}${retro} ${rule}${pts} <b>${so}</b></p></article>`;
+  }).join('');
+
+  // Sade Sati cycles across life, plus Dhaiya periods.
+  const birth = new Date(k.input.birthUtc);
+  const cycles = sadeSatiCycles(k, birth, 100);
+  const phases = saturnPhases(k, birth, 100);
+  const firstOf = (c, ph) => { const x = c.phases.find((p) => p.phase === ph); return x ? fmtDate(x.start) : null; };
+  const cycLine = (c, i) => {
+    const state = c.end && c.end < now ? 'past' : c.start <= now ? 'cur' : 'future';
+    const parts = [['rising', L('rising', 'आरंभ')], ['peak', L('peak', 'चरम')], ['setting', L('setting', 'अंतिम')]].map(([ph, nm]) => { const d = firstOf(c, ph); return d ? L(`${nm} from ${d}`, `${nm} चरण ${d} से`) : null; }).filter(Boolean).join(', ');
+    const tag = { past: L('over', 'बीत गई'), cur: L('running now', 'अभी चल रही'), future: L('ahead', 'आने वाली') }[state];
+    return `<li class="${state}"><b>${L(`Sade Sati ${i + 1}`, `साढ़े साती ${i + 1}`)}</b> (${tag}): ${c.open ? L('already running at birth', 'जन्म के समय से चल रही') : fmtDate(c.start)} – ${c.end ? fmtDate(c.end) : '…'}<br><span class="hint">${parts}</span></li>`;
+  };
+  const dhaiya = phases.filter((p) => ['kantak', 'ashtama'].includes(p.phase));
+  const cur = phases.find((p) => p.start <= now && (!p.end || now < p.end));
+  const status = cur
+    ? L(`<b>Now:</b> ${phaseName(cur.phase)}, until ${cur.end ? fmtDate(cur.end) : '…'} (Saturn may dip back briefly when retrograde; the dates below include that).`, `<b>अभी:</b> ${phaseName(cur.phase)}, ${cur.end ? fmtDate(cur.end) : '…'} तक (वक्री होने पर शनि कुछ समय पीछे लौट सकते हैं; नीचे की तिथियाँ उसे शामिल करती हैं)।`)
+    : (() => { const nx = phases.find((p) => p.start > now); return L(`<b>Now:</b> no Sade Sati or Dhaiya.${nx ? ` The next Saturn pressure period is ${phaseName(nx.phase)} from ${fmtDate(nx.start)}.` : ''}`, `<b>अभी:</b> न साढ़े साती, न ढैय्या।${nx ? ` अगला शनि-दबाव ${phaseName(nx.phase)} ${fmtDate(nx.start)} से है।` : ''}`); })();
+  return `<section id="sec-gochar" class="card"><h2><span class="ic">🌍</span>${L('Gochar: planets moving over your chart today', 'गोचर: आज आपकी कुंडली पर चलते ग्रह')}</h2>
+    ${learn('gochar', L('What is Gochar and how is it judged?', 'गोचर क्या है और कैसे देखा जाता है?'))}
+    <p class="hint">${L(`As on ${fmtDate(now)}. Your Moon sign is ${SIGNS[k.planets.Moon.sign]}. ✅ Favourable = the classical rule and your Ashtakavarga both support it. ⚖️ Mixed = only one of them does. ⚠️ Challenging = neither does. A transit acts strongly only when the running dasha points to the same matters.`, `${fmtDate(now)} की स्थिति। आपकी चंद्र राशि ${sn(k.planets.Moon.sign)} है। ✅ अनुकूल = शास्त्रीय नियम और आपका अष्टकवर्ग दोनों साथ देते हैं। ⚖️ मिला-जुला = केवल एक साथ देता है। ⚠️ चुनौतीपूर्ण = कोई साथ नहीं देता। गोचर तभी प्रबल फल देता है जब चल रही दशा भी उन्हीं विषयों की ओर इशारा करे।`)}</p>
+    ${cards}
+    <h3 class="sub">${L('Sade Sati and Dhaiya: exact dates', 'साढ़े साती और ढैय्या: सटीक तिथियाँ')}</h3>
     ${learn('saturn', L('What are Sade Sati and Dhaiya?', 'साढ़े साती और ढैय्या क्या हैं?'))}
+    <p>${status}</p>
+    <ul class="sade">${cycles.map(cycLine).join('')}</ul>
+    <details><summary>${L('Dhaiya periods (2½ years each)', 'ढैय्या की अवधियाँ (हर एक ढाई वर्ष)')}</summary><ul>${dhaiya.map((p) => `<li class="${p.end && p.end < now ? 'past' : ''}">${esc(phaseName(p.phase))}: ${p.open ? L('at birth', 'जन्म के समय') : fmtDate(p.start)} – ${p.end ? fmtDate(p.end) : '…'}</li>`).join('')}</ul></details>
+  </section>`;
+}
+
+// ---------------- Ashtakavarga
+function avSec(k, av) {
+  const lg = k.lagna.sign;
+  const hSign = (h) => (lg + h - 1) % 12;
+  const lvlName = { strong: L('Strong', 'बलवान'), average: L('Average', 'औसत'), weak: L('Weak', 'कमज़ोर') };
+  const cells = Array.from({ length: 12 }, (_, i) => {
+    const h = i + 1, n = av.sav[hSign(h)], lv0 = savLevel(n);
+    const lv = [6, 8, 12].includes(h) ? { strong: 'weak', weak: 'strong', average: 'average' }[lv0] : lv0;
+    const lvTxt = [6, 8, 12].includes(h) ? { strong: L('More active', 'अधिक सक्रिय'), weak: L('Less active (good)', 'कम सक्रिय (अच्छा)'), average: L('Average', 'औसत') }[lv0] : lvlName[lv0];
+    return `<div class="sav ${lv}"><span class="h">${houseNom(h)}</span><b>${n}</b><span class="lv">${lvTxt}</span><span class="t">${houseShort(h)}</span></div>`;
+  }).join('');
+  // The 6th, 8th and 12th (troubles, sudden events, expenses) are read the other way round,
+  // so they are left out of the strongest/weakest lists; the 12th is compared with the 11th instead.
+  const byPts = [1, 2, 3, 4, 5, 7, 9, 10, 11].sort((x, y) => av.sav[hSign(y)] - av.sav[hSign(x)]);
+  const top = byPts.slice(0, 3), low = byPts.slice(-3).reverse();
+  const inc = av.sav[hSign(11)], exp = av.sav[hSign(12)];
+  const pl = (hs) => hs.map((h) => L(`${ord(h)} (${houseShort(h)}, ${av.sav[hSign(h)]})`, `${houseNom(h)} (${houseShort(h)}, ${av.sav[hSign(h)]})`)).join('; ');
+  const keys = [
+    L(`<b>Strongest houses:</b> ${pl(top)}. These matters come to you more easily.`, `<b>सबसे बलवान भाव:</b> ${pl(top)}। ये विषय आपको आसानी से मिलते हैं।`),
+    L(`<b>Weakest houses:</b> ${pl(low)}. These matters need more effort and patience.`, `<b>सबसे कमज़ोर भाव:</b> ${pl(low)}। इन विषयों के लिए अधिक प्रयास और धैर्य चाहिए।`),
+    inc > exp
+      ? L(`<b>Income vs expenses:</b> the 11th house (income) has ${inc} points and the 12th (expenses) has ${exp}. Income tends to stay ahead of spending.`, `<b>आय बनाम ख़र्च:</b> ग्यारहवें भाव (आय) के ${inc} अंक और बारहवें (ख़र्च) के ${exp} अंक हैं। आय आमतौर पर ख़र्च से आगे रहती है।`)
+      : L(`<b>Income vs expenses:</b> the 12th house (expenses) has ${exp} points and the 11th (income) only ${inc}. Spending can run ahead of income, so budgeting and saving need conscious effort.`, `<b>आय बनाम ख़र्च:</b> बारहवें भाव (ख़र्च) के ${exp} अंक और ग्यारहवें (आय) के केवल ${inc}। ख़र्च आय से आगे निकल सकता है, इसलिए बजट और बचत पर सजग प्रयास चाहिए।`),
+  ];
+  const bl = { good: L('good', 'अच्छा'), average: L('average', 'औसत'), low: L('low', 'कम') };
+  const own = AV_PLANETS.map((p) => { const n = av.bav[p][k.planets[p].sign]; return `<li class="${bavLevel(n)}"><b>${pn(p)}</b>: ${L(`${n} of 8 in ${SIGNS[k.planets[p].sign]}`, `${sn(k.planets[p].sign)} में 8 में से ${n}`)} (${bl[bavLevel(n)]})</li>`; }).join('');
+  const head = Array.from({ length: 12 }, (_, i) => `<th>${i + 1}<small>${esc(L(SIGNS[hSign(i + 1)].slice(0, 3), sn(hSign(i + 1))))}</small></th>`).join('');
+  const rows = AV_PLANETS.map((p) => `<tr><th>${pn(p)}</th>${Array.from({ length: 12 }, (_, i) => { const s = hSign(i + 1), n = av.bav[p][s]; return `<td class="${k.planets[p].sign === s ? 'sit' : ''} b${Math.min(n, 5)}">${n}</td>`; }).join('')}</tr>`).join('');
+  return `<section id="sec-av" class="card"><h2><span class="ic">🔢</span>${L('Ashtakavarga: points for each house', 'अष्टकवर्ग: हर भाव के अंक')}</h2>
+    ${learn('ashtakavarga', L('What is Ashtakavarga?', 'अष्टकवर्ग क्या है?'))}
+    <p class="hint">${L('Every house gets points from the seven planets and the Lagna (337 in all, average 28). <b>30 or more = Strong</b>: its matters come more easily. <b>25 to 29 = Average</b>. <b>Under 25 = Weak</b>: its matters need more effort. The 6th, 8th and 12th houses (illness, sudden events, expenses) work the other way round: fewer points there means less trouble.', 'हर भाव को सात ग्रहों और लग्न से अंक मिलते हैं (कुल 337, औसत 28)। <b>30 या अधिक = बलवान</b>: उसके विषय आसानी से मिलते हैं। <b>25 से 29 = औसत</b>। <b>25 से कम = कमज़ोर</b>: उसके विषयों के लिए अधिक प्रयास चाहिए। छठा, आठवाँ और बारहवाँ भाव (रोग, अचानक घटनाएँ, ख़र्च) उल्टा काम करते हैं: वहाँ कम अंक का अर्थ है कम परेशानी।')}</p>
+    <div class="sav-grid">${cells}</div>
+    <ul class="av-keys">${keys.map((x) => `<li>${x}</li>`).join('')}</ul>
+    <h3 class="sub">${L('Each planet\'s own points where it sits', 'हर ग्रह के अपने अंक, जहाँ वह बैठा है')}</h3>
+    <p class="hint">${L('<b>5 to 8 = good</b>: the planet delivers its results well. <b>4 = average</b>. <b>0 to 3 = low</b>: it struggles to deliver, even if it looks good otherwise.', '<b>5 से 8 = अच्छा</b>: ग्रह अपने फल अच्छे से देता है। <b>4 = औसत</b>। <b>0 से 3 = कम</b>: फल देने में संघर्ष करता है, चाहे बाकी कुंडली में अच्छा दिखे।')}</p>
+    <ul class="av-own">${own}</ul>
+    <details><summary>${L('Full table (Bhinnashtakavarga): points of each planet in each house', 'पूरी तालिका (भिन्नाष्टकवर्ग): हर ग्रह के हर भाव में अंक')}</summary>
+      <div class="scroll"><table class="av"><thead><tr><th>${L('House', 'भाव')}</th>${head}</tr></thead><tbody>${rows}
+      <tr class="tot"><th>${L('Total', 'कुल')}</th>${Array.from({ length: 12 }, (_, i) => `<td>${av.sav[hSign(i + 1)]}</td>`).join('')}</tr></tbody></table></div>
+      <p class="hint">${L('A boxed number is the sign the planet sits in. Rahu and Ketu take no part in Ashtakavarga.', 'घेरे वाला अंक वह राशि है जिसमें ग्रह बैठा है। राहु-केतु अष्टकवर्ग में शामिल नहीं होते।')}</p>
+    </details>
   </section>`;
 }
 
@@ -633,7 +747,10 @@ function tutorialsSec() {
     ${T('health', L('How health is read', 'स्वास्थ्य कैसे देखा जाता है'), section('health'))}
     ${T('confidence', L('Birth-time check', 'जन्म-समय जाँच'), section('confidence'))}
     ${T('dasha', L('Mahadasha and Antardasha', 'महादशा और अंतर्दशा'), `<p>${section('dasha')}</p><p>${dashaShort()}</p>`)}
+    ${T('dashaRead', L('How each dasha period is explained', 'हर दशा अवधि कैसे समझाई जाती है'), section('dashaRead'))}
+    ${T('gochar', L('Gochar (transits)', 'गोचर'), section('gochar'))}
     ${T('saturn', L('Sade Sati and Dhaiya', 'साढ़े साती और ढैय्या'), section('saturn'))}
+    ${T('ashtakavarga', L('Ashtakavarga (points for each house)', 'अष्टकवर्ग (हर भाव के अंक)'), section('ashtakavarga'))}
     ${T('doshas', L('What is a dosha?', 'दोष क्या है?'), section('doshas'))}
     ${T('shaap', L('What is a shaap (curse)?', 'शाप क्या है?'), section('shaap'))}
     ${T('yogas', L('What is a yoga?', 'योग क्या है?'), section('yogas'))}

@@ -19,6 +19,8 @@ export const nk = (name) => { const i = NAKSHATRAS.findIndex((n) => n.name === n
 const enOrd = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th');
 const HI_ORD = ['पहले', 'दूसरे', 'तीसरे', 'चौथे', 'पाँचवें', 'छठे', 'सातवें', 'आठवें', 'नौवें', 'दसवें', 'ग्यारहवें', 'बारहवें'];
 export const ord = (n) => L(enOrd(n), HI_ORD[n - 1] || `${n}वें`);   // "7th" / "सातवें"
+const HI_ORD_NOM = ['पहला', 'दूसरा', 'तीसरा', 'चौथा', 'पाँचवाँ', 'छठा', 'सातवाँ', 'आठवाँ', 'नौवाँ', 'दसवाँ', 'ग्यारहवाँ', 'बारहवाँ'];
+export const houseNom = (n) => L(`${enOrd(n)} house`, `${HI_ORD_NOM[n - 1]} भाव`);   // "सातवाँ भाव" (as a label)
 export const house = (n) => L(`${enOrd(n)} house`, `${HI_ORD[n - 1] || n + 'वें'} भाव`);
 export const pl = (arr) => arr.map(pn);
 export function list(arr) {

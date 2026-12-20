@@ -4,6 +4,7 @@
 // translated for display with tv().
 import { norm, angDiff, siderealAt } from './astro.js';
 import { signOf } from './kundli.js';
+import { saturnPhases } from './gochar.js';
 import {
   SIGNS, SIGN_LORD, EXALT, OWN, MOOLA, FRIENDS, COMBUST_ORB, COMBUST_ORB_RETRO, ASPECTS, DIG_BALA,
   NATURAL_BENEFICS, NATURAL_MALEFICS, PLANET_IN_HOUSE, HOUSE_TOPICS, NODE_AXIS, KETU_SIGN_PAST,
@@ -368,29 +369,15 @@ export const PHASE_NAME = {
 };
 export const phaseName = (p) => L(PHASE_NAME[p][0], PHASE_NAME[p][1]);
 export function saturnTimeline(k, from, years = 90) {
-  const moon = k.planets.Moon.sign;
-  const phases = [];
-  let cur = null;
-  const step = 15 * 86400000;
-  const MAP = { 12: 'rising', 1: 'peak', 2: 'setting', 4: 'kantak', 8: 'ashtama' };
-  for (let t = from.getTime(); t < from.getTime() + years * 365.25 * 86400000; t += step) {
-    const s = signOf(siderealAt('Saturn', new Date(t)));
-    const phase = MAP[houseFrom(moon, s)] || null;
-    if (!cur || cur.phase !== phase) {
-      if (cur) { cur.end = new Date(t); if (cur.phase) phases.push(cur); }
-      cur = { phase, start: new Date(t) };
-    }
-  }
-  if (cur && cur.phase) { cur.end = null; phases.push(cur); }
-  return phases;
+  return saturnPhases(k, from, years).map(({ phase, start, end }) => ({ phase, start, end }));
 }
 
 function sadeSati(k, now) {
   const s = signOf(siderealAt('Saturn', now));
   const h = houseFrom(k.planets.Moon.sign, s);
   const map = { 12: L('rising phase', 'आरंभ चरण'), 1: L('peak phase', 'चरम चरण'), 2: L('setting phase', 'अंतिम चरण') };
-  const timeline = saturnTimeline(k, new Date(now.getTime() - 8 * 365.25 * 86400000), 40)
-    .filter((p) => ['rising', 'peak', 'setting'].includes(p.phase));
+  const timeline = saturnTimeline(k, new Date(k.input.birthUtc), 100)
+    .filter((p) => ['rising', 'peak', 'setting'].includes(p.phase) && (!p.end || p.end > now - 8 * 365.25 * 86400000) && p.start < now.getTime() + 40 * 365.25 * 86400000);
   const remedies = L(['Hanuman Chalisa every Tuesday and Saturday', 'Shani beej mantra or Dasharatha Shani Stotra on Saturdays', 'Light a mustard-oil lamp under a Peepal tree on Saturday evening', 'Donate black sesame, urad and mustard oil; serve the elderly and labourers', 'Keep conduct honest and disciplined; Saturn rewards hard work'],
     ['हर मंगलवार और शनिवार हनुमान चालीसा', 'शनिवार को शनि बीज मंत्र या दशरथ कृत शनि स्तोत्र', 'शनिवार शाम पीपल के नीचे सरसों के तेल का दीपक जलाएँ', 'काले तिल, उड़द और सरसों का तेल दान करें; बुज़ुर्गों और मज़दूरों की सेवा करें', 'आचरण ईमानदार और अनुशासित रखें; शनि मेहनत का फल देते हैं']);
   const name = L('Sade Sati (current)', 'साढ़े साती (वर्तमान)');

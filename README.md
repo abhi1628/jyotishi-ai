@@ -29,7 +29,7 @@ Enter name, date, time and place of birth, and get an astronomically precise sid
 
 ## What you get
 
-The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets & houses, Doshas, Yogas & karma, Dasha, Remedies, Tutorials), so nothing is buried in one long scroll. On a phone the tab bar stays at the top and scrolls sideways. *Print / PDF* still prints the full report.
+The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets & houses, Doshas, Yogas & karma, Dasha & transits, Remedies, Tutorials), so nothing is buried in one long scroll. On a phone the tab bar stays at the top and scrolls sideways. *Print / PDF* still prints the full report.
 
 | Section | What it covers |
 | --- | --- |
@@ -45,7 +45,9 @@ The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets 
 | **Yogas** | Gaja Kesari, Budhaditya, Pancha Mahapurusha, Raja, Dhana, Vipareeta Raja, Neecha Bhanga, Adhi, Sunapha, Anapha, Durudhara, Amala, Lakshmi, Saraswati, Parivartana and more |
 | **Past-life karma** | Rahu–Ketu axis, Ketu's sign, Atmakaraka and Karakamsa, 5th house (purva punya), 9th house (ancestors), 12th house, Saturn's karmic area, and the D60 shashtiamsa |
 | **Remedies** | Each card says plainly **why the planet is good, neutral or a troublemaker for your Lagna** (which houses it owns) and therefore whether to *strengthen*, *support* or *calm (shanti)* it. Beej mantra with japa count, deity, daan, an **exact fasting plan** (weekday, how many in a row, food, udyapan; none for children under 12), lifestyle, and **gemstone advice only for functional benefics** |
-| **Vimshottari dasha** | Mahadashas and Antardashas with dates; the current period is highlighted |
+| **Vimshottari dasha** | Mahadasha, Antardasha and Pratyantar dates. A "Where you are now" card, and for **every period an explanation for your chart**: the houses its planet sits in and owns (so which topics come up), whether that planet is good for you or a troublemaker and how strong it is, and for Antardashas whether the two planets sit in a supportive or a 6-8-12 position from each other. Each period is marked 🟢 supportive, 🟡 mixed or 🔴 demanding |
+| **Gochar (transits)** | Today's Saturn, Jupiter, Rahu and Ketu: sign, house from Lagna and from the Moon, exact dates of entering and leaving the sign, and a verdict (Favourable, Mixed or Challenging) from the classical rule and the Ashtakavarga points, each defined in place. **Sade Sati** cycles for the whole life with rising, peak and setting dates, and all Dhaiya periods |
+| **Ashtakavarga** | Sarvashtakavarga points for all 12 houses (Strong 30+, Average 25–29, Weak under 25), strongest and weakest houses, income (11th) vs expenses (12th), each planet's own points where it sits, and the full Bhinnashtakavarga table |
 | **Divisional charts** | D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D30 and D60, in a table and as charts |
 | **Tutorials** | All the "what does this mean?" explanations live in their own tab, so the report stays uncluttered; every ℹ️ link jumps to the right topic. Each chart, divisional chart and dosha says *what it is* and *why it matters*; every supporting or challenging factor says what it means for you; Mahadasha and Antardasha are explained with the running period in plain words; a glossary explains Lagna, bhava, nakshatra, combust, kendra and other terms |
 | **हिन्दी** | One click switches the whole site and the full reading to Hindi (the choice is remembered) |
@@ -107,7 +109,7 @@ python3 -m http.server 8000   # or any static server
 node tests/run.mjs
 ```
 
-The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, a run of the full reading on every fixture, a check that the Hindi reading has no untranslated English and every dosha has an explanation, the functional benefic/malefic table for all 12 Lagnas against Brihat Parashara Hora Shastra, rule checks on 30 charts in both languages (no Moon combustion, remedies only where needed, clean gem advice, exact fasting counts) and a hand-checked reference chart.
+The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swiss Ephemeris agreement on 30 reference charts ([`tests/swisseph-fixtures.json`](tests/swisseph-fixtures.json), generated with pyswisseph 2.10), AstroSage agreement for Amitabh Bachchan, a full classical check of Gandhi's chart, a run of the full reading on every fixture, a check that the Hindi reading has no untranslated English and every dosha has an explanation, the functional benefic/malefic table for all 12 Lagnas against Brihat Parashara Hora Shastra, rule checks on 30 charts in both languages (no Moon combustion, remedies only where needed, clean gem advice, exact fasting counts) and a hand-checked reference chart, Ashtakavarga on 30 charts against PyJHora (an independent open-source implementation of Jagannatha Hora's methods; [`tests/ashtakavarga-fixtures.json`](tests/ashtakavarga-fixtures.json)), transit sign-change dates against published dates (Saturn into Pisces 29 Mar 2025 and Aries 3 Jun 2027, Jupiter into Gemini 14 May 2025, Rahu into Aquarius 18 May 2025), and Sade Sati and dasha meanings in both languages.
 
 ## Project structure
 
@@ -123,6 +125,9 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/i18n.js` | Language switch, Hindi names of planets, signs and nakshatras, interface strings |
 | `js/explain.js` | Plain-language "what / why" explanations (sections, charts, doshas, yogas, dasha, factors, glossary) in English and Hindi |
 | `js/charts.js` | North and South Indian SVG charts |
+| `js/ashtakavarga.js` | Bhinnashtakavarga and Sarvashtakavarga (BPHS tables) |
+| `js/gochar.js` | Transits: exact sign-change dates, today's slow planets, Sade Sati and Dhaiya periods |
+| `js/dasha-read.js` | What each Mahadasha, Antardasha and Pratyantar means for the chart, and why |
 | `js/confidence.js` | Birth-time check and clear/mixed signals per life area |
 | `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |
@@ -134,6 +139,8 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 - **Houses:** whole-sign from the Lagna (Parashari).
 - **Rahu and Ketu:** mean node by default, which matches AstroSage and most panchangs. The true node can be selected under Advanced settings.
 - **Dasha:** Vimshottari with years of 365.2425 days, starting from the Moon's nakshatra balance.
+- **Ashtakavarga:** BPHS tables as used by Jagannatha Hora (for the Moon, the 9th from the Moon and the 2nd from Jupiter are benefic; for Venus, the 4th from Mars).
+- **Gochar:** judged from the Moon sign (Jupiter good in 2, 5, 7, 9, 11; Saturn, Rahu and Ketu in 3, 6, 11) together with Ashtakavarga points (4 or more = supported).
 - **Vedic weekday:** counted from sunrise to sunrise.
 - **Birth time:** if India's war time (1942–45) applies and your recorded time was in plain IST, enter `+05:30` as the UTC offset under Advanced settings.
 
