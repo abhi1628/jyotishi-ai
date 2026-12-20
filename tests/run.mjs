@@ -349,4 +349,35 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
   }
 });
 
+// ---------------------------------------------------------------- Ask
+{
+  const { QUESTIONS, answer, matchQuestion, chartFacts } = await import('../js/ask.js');
+  test('Ask: every ready question answers for every chart in both languages; typed questions map to the right topic', () => {
+    for (const lang of ['en', 'hi']) {
+      setLang(lang);
+      try {
+        for (const f of fixtures) {
+          const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+          const a = fullAnalysis(k, NOW); const d = deepReading(k, a);
+          for (const q of QUESTIONS) {
+            const r = answer(k, a, d, q.id, NOW);
+            assert.ok(r.title && r.verdict && r.blocks.length >= 2, `${f.name} ${q.id}: empty answer`);
+            assert.ok(!/NaN|undefined|Invalid Date/.test(JSON.stringify(r)), `${f.name} ${q.id}: bad value`);
+            assert.ok(!/\d+(\.\d+)?\s*%/.test(r.verdict), `${f.name} ${q.id}: percentage in verdict`);
+            if (lang === 'hi') {
+              const heads = [r.title, r.verdict.replace(/<[^>]+>/g, ''), ...r.blocks.map((b) => b.h)].join(' ');
+              assert.ok(!/[A-Za-z]{4,}/.test(heads), `${f.name} ${q.id}: untranslated: ${heads}`);
+            }
+          }
+          const facts = JSON.stringify(chartFacts(k, a, d, NOW));
+          assert.ok(facts.length < 20000, 'facts too large for the AI request');
+        }
+      } finally { setLang('en'); }
+    }
+    for (const [t, id] of [['meri shaadi kab hogi', 'marriage_when'], ['शादी में देरी क्यों', 'marriage_delay'], ['पैसा कब आएगा', 'money_when'],
+      ['when will I get a job', 'career_when'], ['should I do business or job', 'job_business'], ['will I go abroad', 'foreign'], ['when will I marry', 'marriage_when'], ['sarkari naukri kab milegi', 'career_when'], ['why is my marriage late', 'marriage_delay']]) {
+      assert.equal(matchQuestion(t), id, t);
+    }
+  });
+}
 console.log(`\n${passed} tests passed`);

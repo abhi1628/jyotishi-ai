@@ -29,11 +29,12 @@ Enter name, date, time and place of birth, and get an astronomically precise sid
 
 ## What you get
 
-The report is split into **tabs** (Summary, Charts, Life areas, Health, Planets & houses, Doshas, Yogas & karma, Dasha & transits, Remedies, Tutorials), so nothing is buried in one long scroll. On a phone the tab bar stays at the top and scrolls sideways. *Print / PDF* still prints the full report.
+The report is split into **tabs** (Summary, Ask, Charts, Life areas, Health, Planets & houses, Doshas, Yogas & karma, Dasha & transits, Remedies, Tutorials), so nothing is buried in one long scroll. On a phone the tab bar stays at the top and scrolls sideways. *Print / PDF* still prints the full report.
 
 | Section | What it covers |
 | --- | --- |
 | **Summary** | The D1 chart, Lagna, Rashi, nakshatra and running dasha at a glance, a **birth-time check** (how many minutes of birth-time error the Lagna, Navamsa Lagna and Moon nakshatra can take, marked Stable or Sensitive, with a button to open the neighbouring Lagna's chart), key insights and score tiles for every life area. Full birth details and panchang: Lagna, Rashi, Janma Nakshatra and pada, gana, nadi, birth panchang (tithi, vara by sunrise, yoga, karana), Lahiri ayanamsa, the running dasha, and **key insights** in plain language |
+| **Ask** | Ready questions (when will I marry, why the delay, when will money come, job or business, foreign, children, property, health, education). Each answer is worked out from the chart: is it promised (house, lord, significator, with every factor listed), what delays it, and **when**: the dasha periods of the planets that bring it, with the strongest windows where the Jupiter–Saturn double transit agrees. Typed questions go to the nearest topic, and can optionally be explained by an AI (Groq) that sees only the calculated facts (see [`worker/`](worker/README.md)) |
 | **Charts** | Rashi (D1), Navamsa (D9) and Chandra Kundli, in **North Indian or South Indian** style |
 | **The King** | Your Lagna lord as the chart's King: how strong it is, whether it can balance weak planets, which weak planets it directly oversees and which are its enemies |
 | **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each one has a 0–100 score, supporting and challenging factors, **delay analysis**, **timing** from upcoming dasha periods, and remedies |
@@ -131,6 +132,9 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/gems.js` | Gemstone plan: textbook stones, verdicts, cautions and conflicting pairs |
 | `js/gochar.js` | Transits: exact sign-change dates, today's slow planets, Sade Sati and Dhaiya periods |
 | `js/dasha-read.js` | What each Mahadasha, Antardasha and Pratyantar means for the chart, and why |
+| `js/ask.js` | Ask tab: promise, delay factors and timing windows for each question; facts sent to the optional AI helper |
+| `js/config.js` | `ASK_ENDPOINT`: URL of the optional Groq Worker (empty = calculated answers only) |
+| `worker/groq-proxy.js` | Cloudflare Worker that keeps the Groq key secret and forwards typed questions |
 | `js/confidence.js` | Birth-time check and clear/mixed signals per life area |
 | `js/geo.js` | Place search (Open-Meteo, Nominatim fallback, old Indian city names) and time-zone conversion |
 | `js/app.js` | User interface |
@@ -149,7 +153,7 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 
 ## Privacy
 
-All calculations happen in your browser. Birth details are never uploaded. Only the place name you type is sent to the geocoding service ([Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), or OpenStreetMap Nominatim as a fallback). Saved charts stay in your browser's local storage.
+All calculations happen in your browser. Birth details are never uploaded. Only the place name you type is sent to the geocoding service ([Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), or OpenStreetMap Nominatim as a fallback). Saved charts stay in your browser's local storage. If the optional AI helper is switched on, a typed question in the Ask tab sends only the question and the calculated chart facts (signs, houses, dasha, gender and age; not the name, birth date or place) to the Worker, which passes them to Groq.
 
 ## Disclaimer
 
