@@ -13,6 +13,8 @@ import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js'
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
+import { QUESTIONS, answer, matchQuestion, chartFacts } from './ask.js';
+import { ASK_ENDPOINT } from './config.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -181,7 +183,7 @@ function chartSvg(k, varga, title) {
 const TAB_KEY = 'jyotishi-ai.tab';
 function tabs() {
   return [
-    ['overview', '🪔', L('Summary', 'सार')], ['charts', '🔯', L('Charts', 'कुंडली')], ['life', '🧭', L('Life areas', 'जीवन-क्षेत्र')],
+    ['overview', '🪔', L('Summary', 'सार')], ['ask', '🙋', L('Ask', 'पूछें')], ['charts', '🔯', L('Charts', 'कुंडली')], ['life', '🧭', L('Life areas', 'जीवन-क्षेत्र')],
     ['health', '🌿', L('Health', 'स्वास्थ्य')], ['planets', '🪐', L('Planets & houses', 'ग्रह और भाव')], ['doshas', '⚠️', L('Doshas', 'दोष')],
     ['yogas', '🌟', L('Yogas & karma', 'योग और कर्म')], ['dasha', '⏳', L('Dasha & transits', 'दशा और गोचर')], ['remedies', '💎', L('Remedies', 'उपाय')],
     ['learn', '📖', L('Tutorials', 'सीखें')],
@@ -217,6 +219,7 @@ function render() {
     yogas: yogaSec(a) + karmaSec(a),
     dasha: dashaSec(k, a, cd) + gocharSec(k, av),
     remedies: gemSec(k, a) + remedySec(k, a),
+    ask: askSec(),
     learn: tutorialsSec(),
   };
   const active = content[sessionStorage.getItem(TAB_KEY)] ? sessionStorage.getItem(TAB_KEY) : 'overview';
@@ -232,9 +235,12 @@ function render() {
   el.onclick = (e) => {
     const l = e.target.closest('[data-learn]');
     if (l) { e.preventDefault(); showTab('learn', `tut-${l.dataset.learn}`); return; }
+    const q = e.target.closest('[data-ask]');
+    if (q) { e.preventDefault(); ask(q.dataset.ask); return; }
     const g = e.target.closest('[data-goto]');
     if (g) { e.preventDefault(); const [tab, anchor] = g.dataset.goto.split(':'); showTab(tab, anchor); }
   };
+  $('#ask-form').onsubmit = (e) => { e.preventDefault(); const t = $('#ask-text').value.trim(); if (t) ask(null, t); };
   $('#toggle-style').onclick = () => { chartStyle = chartStyle === 'north' ? 'south' : 'north'; localStorage.setItem('jyotishi-ai.style', chartStyle); render(); };
   $('#print').onclick = () => { el.querySelectorAll('details:not(.pd), details.pd.cur').forEach((x) => { x.open = true; }); window.print(); };
   $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); $('#varga-explain').innerHTML = vargaText(e.target.value) + chartReading(k, e.target.value); };
@@ -496,6 +502,53 @@ function karmaSec(a) {
     ${learn('karma')}
     ${a.karmic.items.map((it) => `<article><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></article>`).join('')}
   </section>`;
+}
+
+// ---------------- Ask
+function askSec() {
+  return `<section id="sec-ask" class="card"><h2><span class="ic">🙋</span>${L('Ask about your chart', 'अपनी कुंडली से पूछें')}</h2>${learn('ask', L('How answers are worked out', 'उत्तर कैसे निकाले जाते हैं'))}
+    <p class="hint">${L('Every answer is worked out from your own chart by classical rules: is it promised (house, its lord, the significator planet), what delays it, and when (the dasha periods of the planets that bring it, checked against the Jupiter–Saturn double transit). The factors used are listed under each answer, so you can check them.', 'हर उत्तर आपकी अपनी कुंडली से शास्त्रीय नियमों द्वारा निकाला जाता है: क्या योग है (भाव, उसका स्वामी, कारक ग्रह), देरी किस कारण से है, और कब (उसे लाने वाले ग्रहों की दशा, गुरु-शनि के दोहरे गोचर से मिलाकर)। हर उत्तर के नीचे उपयोग किए गए कारक दिए हैं, ताकि आप जाँच सकें।')}</p>
+    <div class="ask-qs">${QUESTIONS.map((q) => `<button type="button" data-ask="${q.id}">${q.icon} ${esc(q.q())}</button>`).join('')}</div>
+    <form id="ask-form" class="ask-form"><input id="ask-text" type="text" maxlength="300" placeholder="${esc(L('Or type your own question, e.g. "When will I get a government job?"', 'या अपना प्रश्न लिखें, जैसे "सरकारी नौकरी कब मिलेगी?"'))}"><button type="submit" class="primary">${L('Ask', 'पूछें')}</button></form>
+    <p class="hint">${ASK_ENDPOINT ? L('Typed questions are explained by an AI (Groq) that is given only the calculated facts of your chart and told not to add anything else. The calculated answer is always shown with it.', 'लिखे गए प्रश्नों को एक AI (Groq) समझाता है, जिसे केवल आपकी कुंडली के गणना किए गए तथ्य दिए जाते हैं और कुछ और जोड़ने से मना किया जाता है। गणना वाला उत्तर हमेशा साथ में दिखता है।') : L('Typed questions are matched to the nearest ready question above.', 'लिखे गए प्रश्न ऊपर के सबसे मिलते-जुलते प्रश्न से जोड़े जाते हैं।')}</p>
+    <div id="ask-out"></div>
+  </section>`;
+}
+function renderAnswer(r) {
+  return `<article class="ask-ans"><h3>${esc(r.title)}</h3><p class="verdict">${r.verdict}</p>
+    ${r.blocks.filter((b) => b.items.length).map((b) => `<h4>${esc(b.h)}</h4><ul>${b.items.map((x) => `<li>${/<b>/.test(x) ? x : esc(x)}</li>`).join('')}</ul>`).join('')}
+    <p class="hint">${L('Windows are periods of higher likelihood, not exact dates. Results also depend on effort and circumstances.', 'समय-सीमाएँ अधिक संभावना की अवधियाँ हैं, सटीक तिथियाँ नहीं। फल प्रयास और परिस्थितियों पर भी निर्भर करते हैं।')}</p></article>`;
+}
+const noTopic = () => `<p>${L('Please pick one of the questions above, or mention a topic such as marriage, money, job, business, abroad, children, property, health or studies.', 'कृपया ऊपर का कोई प्रश्न चुनें, या विवाह, पैसा, नौकरी, व्यवसाय, विदेश, संतान, संपत्ति, स्वास्थ्य या पढ़ाई जैसा कोई विषय लिखें।')}</p>`;
+async function ask(qid, typed) {
+  const { k, a, d } = current;
+  const out = $('#ask-out');
+  const id = qid || matchQuestion(typed || '');
+  const r = id ? answer(k, a, d, id) : null;
+  if (!typed || !ASK_ENDPOINT) {
+    out.innerHTML = r ? (typed && !qid ? `<p class="hint">${L(`Closest ready question: "${esc(r.title)}"`, `सबसे मिलता-जुलता प्रश्न: "${esc(r.title)}"`)}</p>` : '') + renderAnswer(r)
+      : noTopic();
+    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  out.innerHTML = `<p class="hint">${L('Thinking… working from your chart\'s calculated facts.', 'सोच रहा है… आपकी कुंडली के गणना किए गए तथ्यों से।')}</p>${r ? renderAnswer(r) : ''}`;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    const res = await fetch(ASK_ENDPOINT, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+      body: JSON.stringify({ question: typed, lang: isHi() ? 'hi' : 'en', chart: chartFacts(k, a, d), topic: r ? r.facts : null }),
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    if (!j.answer) throw new Error('empty');
+    const html = esc(j.answer).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+    out.innerHTML = `<article class="ask-ans ai"><h3>${esc(typed)}</h3>${html}<p class="hint">${L('Explained by AI from the calculated facts below. If anything here differs from the calculated answer, trust the calculated answer.', 'नीचे दिए गणना किए गए तथ्यों से AI द्वारा समझाया गया। यदि कुछ भी गणना वाले उत्तर से अलग लगे, तो गणना वाले उत्तर पर भरोसा करें।')}</p></article>`
+      + (r ? `<details open><summary>${L('The calculated answer and its factors', 'गणना वाला उत्तर और उसके कारक')}</summary>${renderAnswer(r)}</details>` : '');
+  } catch (e) {
+    out.innerHTML = `<p class="hint">${L('The AI helper is not reachable right now, so here is the calculated answer.', 'AI सहायक अभी उपलब्ध नहीं है, इसलिए यह गणना वाला उत्तर है।')}</p>` + (r ? renderAnswer(r) : noTopic());
+  }
 }
 
 // ---------------- Gemstones (textbook stones with a plain verdict each)
@@ -831,6 +884,7 @@ function tutorialsSec() {
     ${T('karma', L('Past-life karma in the chart', 'कुंडली में पूर्वजन्म का कर्म'), section('karma'))}
     ${T('remedies', L('How remedies work', 'उपाय कैसे काम करते हैं'), section('remedies'))}
     ${T('gems', L('How gemstones are chosen', 'रत्न कैसे चुने जाते हैं'), section('gems'))}
+    ${T('ask', L('How Ask answers are worked out', 'पूछें के उत्तर कैसे निकाले जाते हैं'), section('ask'))}
     <h3 class="sub">${L('Jyotish words in simple language', 'ज्योतिष के शब्द सरल भाषा में')}</h3>
     <dl class="glossary">${glossary().map(([term, def]) => `<dt>${term}</dt><dd>${def}</dd>`).join('')}</dl>
   </section>`;

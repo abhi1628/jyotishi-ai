@@ -332,3 +332,15 @@ table.sb tbody th { min-width: 150px; }
 .gem.caution { border-left-color: var(--mid); } .gem.avoid { border-left-color: var(--bad); }
 .gem.main { box-shadow: 0 0 0 2px var(--accent2) inset; }
 .pill.recommended { background: var(--good); } .pill.optional { background: var(--muted); } .pill.caution { background: var(--mid); } .pill.avoid { background: var(--bad); }
+
+/* ---------- Ask */
+.ask-qs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.ask-qs button { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 99px; padding: 8px 14px; font: inherit; font-size: .92rem; cursor: pointer; }
+.ask-qs button:hover { border-color: var(--accent2); }
+.ask-form { display: flex; gap: 8px; margin: 8px 0; }
+.ask-form input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.ask-ans { border-left: 5px solid var(--accent2); background: var(--soft); border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.ask-ans h3 { margin: 0 0 6px; } .ask-ans h4 { margin: 10px 0 2px; }
+.ask-ans .verdict { font-size: 1.02rem; }
+.ask-ans ul { margin: 2px 0; padding-left: 20px; }
+.ask-ans.ai { border-left-color: var(--accent); }
