@@ -13,8 +13,8 @@ import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js'
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, answer, matchQuestion, chartFacts } from './ask.js?v=3';
-import { ASK_ENDPOINT } from './config.js?v=3';
+import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=4';
+import { ASK_ENDPOINT } from './config.js?v=4';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -235,10 +235,21 @@ function render() {
   el.onclick = (e) => {
     const l = e.target.closest('[data-learn]');
     if (l) { e.preventDefault(); showTab('learn', `tut-${l.dataset.learn}`); return; }
+    const sb = e.target.closest('[data-status-set]');
+    if (sb) { const key = sb.closest('[data-status]').dataset.status, val = sb.dataset.statusSet; const prev = getStatus()[key] || {};
+      setStatus(key, val === 'skip' ? null : { has: val === 'true', year: val === 'true' ? prev.year : undefined }); if (lastAsk) ask(lastAsk[0], lastAsk[1], true); return; }
     const q = e.target.closest('[data-ask]');
     if (q) { e.preventDefault(); ask(q.dataset.ask); return; }
     const g = e.target.closest('[data-goto]');
     if (g) { e.preventDefault(); const [tab, anchor] = g.dataset.goto.split(':'); showTab(tab, anchor); }
+  };
+  el.onchange = (e) => {
+    const y = e.target.closest('[data-status-year]');
+    if (!y) return;
+    const key = y.closest('[data-status]').dataset.status, yr = parseInt(y.value, 10);
+    const born = new Date(current.k.input.birthUtc).getFullYear();
+    setStatus(key, { has: true, year: yr >= born && yr <= new Date().getFullYear() ? yr : undefined });
+    if (lastAsk) ask(lastAsk[0], lastAsk[1], true);
   };
   $('#ask-form').onsubmit = (e) => { e.preventDefault(); const t = $('#ask-text').value.trim(); if (t) ask(null, t); };
   $('#toggle-style').onclick = () => { chartStyle = chartStyle === 'north' ? 'south' : 'north'; localStorage.setItem('jyotishi-ai.style', chartStyle); render(); };
@@ -515,20 +526,34 @@ function askSec() {
   </section>`;
 }
 function renderAnswer(r) {
-  return `<article class="ask-ans"><h3>${esc(r.title)}</h3><p class="verdict">${r.verdict}</p>
+  return `${statusBar(r)}<article class="ask-ans"><h3>${esc(r.title)}</h3><p class="verdict">${r.verdict}</p>
     ${r.blocks.filter((b) => b.items.length).map((b) => `<h4>${esc(b.h)}</h4><ul>${b.items.map((x) => `<li>${/<b>/.test(x) ? x : esc(x)}</li>`).join('')}</ul>`).join('')}
     <p class="hint">${L('Windows are periods of higher likelihood, not exact dates. Results also depend on effort and circumstances.', 'समय-सीमाएँ अधिक संभावना की अवधियाँ हैं, सटीक तिथियाँ नहीं। फल प्रयास और परिस्थितियों पर भी निर्भर करते हैं।')}</p></article>`;
 }
+// What the person told us about their own life (married, children...), saved per chart on this device.
+const statusKey = () => `jyotishi-ai.status.${new Date(current.k.input.birthUtc).getTime()}|${current.k.input.lat}|${current.k.input.lon}`;
+const getStatus = () => { try { return JSON.parse(localStorage.getItem(statusKey())) || {}; } catch { return {}; } };
+const setStatus = (key, v) => { const all = getStatus(); if (v) all[key] = v; else delete all[key]; localStorage.setItem(statusKey(), JSON.stringify(all)); };
+let lastAsk = null;
+function statusBar(r) {
+  if (!r.status) return '';
+  const v = r.statusValue || {}, S = STATUS[r.status];
+  const btn = (val, label) => `<button type="button" data-status-set="${val}" aria-pressed="${String(v.has) === val || (val === 'skip' && v.has == null)}">${label}</button>`;
+  return `<div class="ask-status" data-status="${r.status}"><span>${S.q()} <small>${L('(optional, makes the answer start from your real situation)', '(वैकल्पिक, उत्तर आपकी असली स्थिति से शुरू होता है)')}</small></span>
+    <div>${btn('true', L('Yes', 'हाँ'))}${btn('false', L('Not yet', 'अभी नहीं'))}${btn('skip', L('Prefer not to say', 'नहीं बताना'))}
+    ${v.has === true ? `<label>${S.year()} <input type="number" inputmode="numeric" min="1900" max="${new Date().getFullYear()}" value="${v.year || ''}" data-status-year></label>` : ''}</div></div>`;
+}
 const noTopic = () => `<p>${L('Please pick one of the questions above, or mention a topic such as marriage, money, job, business, abroad, children, property, health or studies.', 'कृपया ऊपर का कोई प्रश्न चुनें, या विवाह, पैसा, नौकरी, व्यवसाय, विदेश, संतान, संपत्ति, स्वास्थ्य या पढ़ाई जैसा कोई विषय लिखें।')}</p>`;
-async function ask(qid, typed) {
+async function ask(qid, typed, keepScroll) {
   const { k, a, d } = current;
   const out = $('#ask-out');
   const id = qid || matchQuestion(typed || '');
-  const r = id ? answer(k, a, d, id) : null;
+  lastAsk = [qid, typed];
+  const r = id ? answer(k, a, d, id, new Date(), getStatus()) : null;
   if (!typed || !ASK_ENDPOINT) {
     out.innerHTML = r ? (typed && !qid ? `<p class="hint">${L(`Closest ready question: "${esc(r.title)}"`, `सबसे मिलता-जुलता प्रश्न: "${esc(r.title)}"`)}</p>` : '') + renderAnswer(r)
       : noTopic();
-    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!keepScroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   out.innerHTML = `<p class="hint">${L('Thinking… working from your chart\'s calculated facts.', 'सोच रहा है… आपकी कुंडली के गणना किए गए तथ्यों से।')}</p>${r ? renderAnswer(r) : ''}`;
@@ -537,7 +562,7 @@ async function ask(qid, typed) {
     const timer = setTimeout(() => ctrl.abort(), 25000);
     const res = await fetch(ASK_ENDPOINT, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-      body: JSON.stringify({ question: typed, lang: isHi() ? 'hi' : 'en', chart: chartFacts(k, a, d), topic: r ? r.facts : null }),
+      body: JSON.stringify({ question: typed, lang: isHi() ? 'hi' : 'en', chart: chartFacts(k, a, d, new Date(), getStatus()), topic: r ? r.facts : null }),
     });
     clearTimeout(timer);
     if (!res.ok) throw new Error(res.status === 429 || /429/.test(await res.text().catch(() => '')) ? 'busy' : `HTTP ${res.status}`);
