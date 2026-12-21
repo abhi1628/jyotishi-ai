@@ -4,6 +4,7 @@
 //   GROQ_API_KEY    (secret, required)  your Groq API key
 //   ALLOWED_ORIGIN  (text, optional)    default https://abhi1628.github.io
 //   MODEL           (text, optional)    default openai/gpt-oss-120b
+//   FALLBACK_MODEL  (text, optional)    default openai/gpt-oss-20b, used when MODEL hits the free-plan limit
 
 const SYSTEM = `You are a careful Vedic astrology (Jyotish) explainer inside the Jyotishi AI app.
 You receive a user's question and FACTS that the app has already calculated from their birth chart with classical rules
@@ -15,7 +16,8 @@ Rules you must follow:
 4. If the FACTS do not cover the question, say so honestly and say which part of the chart would be needed; do not guess.
 5. Health: never diagnose; say it is an astrological tendency and to consult a doctor. Never predict death or accidents.
 6. No fear-mongering. Mention remedies only if they are in the FACTS.
-7. Answer in LANGUAGE (en = simple English, hi = simple Hindi in Devanagari). Keep it under 220 words, in short paragraphs. No tables.`;
+7. Follow chart.answerRules in the FACTS (exact dates, pure Hindi, gemstone and doctor notes only when relevant).
+8. Answer in LANGUAGE (en = simple English, hi = simple Hindi in Devanagari). Keep it under 220 words, in short paragraphs. No tables.`;
 
 export default {
   async fetch(request, env) {
@@ -37,20 +39,24 @@ export default {
     const lang = body.lang === 'hi' ? 'hi' : 'en';
     const facts = { chart: body.chart || null, topic: body.topic || null };
 
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const call = (model) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: env.MODEL || 'openai/gpt-oss-120b',
+        model,
         temperature: 0.2,
-        max_tokens: 900,
+        max_tokens: 1200,
+        ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
         messages: [
           { role: 'system', content: SYSTEM.replace('LANGUAGE', lang) },
           { role: 'user', content: `QUESTION: ${question}\nLANGUAGE: ${lang}\nFACTS (JSON):\n${JSON.stringify(facts)}` },
         ],
       }),
     });
-    if (!res.ok) return json({ error: `groq ${res.status}` }, 502);
+    // Free-plan limits are per model: if the main model is busy, try the smaller one once.
+    let res = await call(env.MODEL || 'openai/gpt-oss-120b');
+    if (res.status === 429) res = await call(env.FALLBACK_MODEL || 'openai/gpt-oss-20b');
+    if (!res.ok) return json({ error: `groq ${res.status}` }, res.status === 429 ? 429 : 502);
     const data = await res.json();
     const answer = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     return answer ? json({ answer: answer.trim() }) : json({ error: 'no answer' }, 502);

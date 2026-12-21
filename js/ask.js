@@ -4,7 +4,7 @@
 // it, narrowed by the Jupiter-Saturn double transit. Windows where both agree are the
 // strongest. Nothing here is a guess: each line names the factor it comes from.
 import { L, pn, ord, house, list, fmtDate } from './i18n.js';
-import { SIGN_LORD } from './data.js';
+import { SIGN_LORD, SIGNS } from './data.js';
 import { lordOf, doubleTransit } from './reading.js';
 import { currentDasha } from './kundli.js';
 import { areaSignals } from './confidence.js';
@@ -76,6 +76,9 @@ function jobOrBusiness(k, a) {
   return { biz, job, lean };
 }
 
+// Local calendar date (the same day the report shows), not the UTC one.
+const ymd = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+
 // Main entry. Returns { title, verdict, blocks: [{ h, items[] }], facts } for one question.
 export function answer(k, a, d, qid, now = new Date()) {
   const Q = QUESTIONS.find((x) => x.id === qid);
@@ -107,11 +110,11 @@ export function answer(k, a, d, qid, now = new Date()) {
   const tr = (ar.transits && ar.transits.length) ? ar.transits : (Q.id === 'health' ? [] : doubleTransit(k, Q.house, now, 10).slice(0, 4));
   const best = Q.id === 'health' ? [] : overlaps(ar.timing, tr);
   const link = nowLink(k, sigs, now);
-  facts.dashaWindows = ar.timing.map((w) => ({ from: w.start.toISOString().slice(0, 10), to: w.end.toISOString().slice(0, 10), mahadasha: w.maha, antardasha: w.antar }));
-  facts.transitWindows = tr.map((w) => ({ from: w.start.toISOString().slice(0, 10), to: w.end.toISOString().slice(0, 10) }));
-  facts.bestWindows = best.map((w) => ({ from: w.start.toISOString().slice(0, 10), to: w.end.toISOString().slice(0, 10), mahadasha: w.maha, antardasha: w.antar }));
+  facts.dashaWindows = ar.timing.map((w) => ({ from: ymd(w.start), to: ymd(w.end), mahadasha: w.maha, antardasha: w.antar }));
+  facts.transitWindows = tr.map((w) => ({ from: ymd(w.start), to: ymd(w.end) }));
+  facts.bestWindows = best.map((w) => ({ from: ymd(w.start), to: ymd(w.end), mahadasha: w.maha, antardasha: w.antar }));
   facts.significators = sigs;
-  if (link) facts.currentDasha = { mahadasha: link.md.lord, until: link.md.end.toISOString().slice(0, 10), antardasha: link.ad && link.ad.lord, antarUntil: link.ad && link.ad.end.toISOString().slice(0, 10), mahaLinked: link.m, antarLinked: !!link.a };
+  if (link) facts.currentDasha = { mahadasha: link.md.lord, until: ymd(link.md.end), antardasha: link.ad && link.ad.lord, antarUntil: link.ad && ymd(link.ad.end), mahaLinked: link.m, antarLinked: !!link.a };
 
   const nowLine = link ? (link.m || link.a
     ? L(`Your running period (${link.md.lord} Mahadasha${link.ad ? `, ${link.ad.lord} Antardasha until ${fmtDate(link.ad.end)}` : ''}) is connected to this matter${link.a ? ' right now' : ''}, so it is active.`, `आपकी चल रही अवधि (${pn(link.md.lord)} महादशा${link.ad ? `, ${pn(link.ad.lord)} अंतर्दशा ${fmtDate(link.ad.end)} तक` : ''}) इस विषय से जुड़ी है, इसलिए यह विषय अभी सक्रिय है।`)
@@ -185,14 +188,24 @@ export function chartFacts(k, a, d, now = new Date()) {
   const [md, ad] = currentDasha(k.dasha, now);
   return {
     gender: k.input.gender || '', age: Math.floor((now - new Date(k.input.birthUtc)) / YEAR),
-    lagna: k.lagna.sign, lagnaLord: SIGN_LORD[k.lagna.sign], moonSign: P.Moon.sign, nakshatra: k.janmaNakshatra.name,
-    planets: Object.fromEntries(Object.keys(P).map((p) => [p, { sign: P[p].sign, house: P[p].house, strength: a.strength[p].label, natureForLagna: a.fn[p].nature }])),
-    signNames: 'sign 0=Aries ... 11=Pisces',
-    currentDasha: md ? { mahadasha: md.lord, until: md.end.toISOString().slice(0, 10), antardasha: ad && ad.lord, antarUntil: ad && ad.end.toISOString().slice(0, 10) } : null,
+    lagna: SIGNS[k.lagna.sign], lagnaLord: SIGN_LORD[k.lagna.sign], moonSign: SIGNS[P.Moon.sign], nakshatra: k.janmaNakshatra.name,
+    planets: Object.fromEntries(Object.keys(P).map((p) => [p, { sign: SIGNS[P[p].sign], house: P[p].house, strength: a.strength[p].label, natureForLagna: a.fn[p].nature }])),
+    houses: 'whole-sign houses counted from the Lagna (1 = Lagna)',
+    currentDasha: md ? { mahadasha: md.lord, until: ymd(md.end), antardasha: ad && ad.lord, antarUntil: ad && ymd(ad.end) } : null,
     lifeAreas: d.areas.map((ar) => ({ id: ar.id, strength: ar.score, verdict: ar.verdict })),
     doshas: a.doshas.filter((x) => x.present).map((x) => plain(x.name)),
-    mainGemstone: a.gems && a.gems.main,
-    today: now.toISOString().slice(0, 10),
+    mainGemstone: (() => { const m = a.gems && a.gems.stones.find((x) => x.main); return m ? { planet: m.planet, verdict: m.verdict, meaning: { recommended: 'recommended', optional: 'optional, not needed because the planet is already strong', caution: 'only after a trial and an astrologer\'s check' }[m.verdict] } : null; })(),
+    today: ymd(now),
+    answerRules: [
+      'Copy dates exactly as written in these facts (YYYY-MM-DD) and write them as day month year; never shift a date.',
+      'In Hindi write only Devanagari: planets as सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु; houses as words (सातवाँ भाव, आठवाँ भाव); signs in Hindi (मेष ... मीन). No English words or Latin letters.',
+      'Mention a gemstone only if the question asks about remedies or stones, and then only with its verdict from mainGemstone.meaning.',
+      'Add a doctor note only for health questions.',
+      'Lead with the direct answer to the question in 1-2 sentences, then the reasons, then the windows.',
+      'List at most 3 windows, from bestWindows (use dashaWindows only if bestWindows is empty); do not list both. The app already shows the full list below your answer.',
+      'transitWindows and bestWindows come from the Jupiter–Saturn double transit (Hindi: गुरु-शनि का दोहरा गोचर), never from Rahu or Ketu.',
+      'Call the 6th, 8th and 12th houses difficult houses (Hindi: दुःस्थान). Keep the whole answer under 170 words. No English words in brackets in a Hindi answer.',
+    ],
   };
 }
 export { houseShort };

@@ -13,8 +13,8 @@ import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js'
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, answer, matchQuestion, chartFacts } from './ask.js';
-import { ASK_ENDPOINT } from './config.js?v=2';
+import { QUESTIONS, answer, matchQuestion, chartFacts } from './ask.js?v=3';
+import { ASK_ENDPOINT } from './config.js?v=3';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -540,14 +540,14 @@ async function ask(qid, typed) {
       body: JSON.stringify({ question: typed, lang: isHi() ? 'hi' : 'en', chart: chartFacts(k, a, d), topic: r ? r.facts : null }),
     });
     clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 429 || /429/.test(await res.text().catch(() => '')) ? 'busy' : `HTTP ${res.status}`);
     const j = await res.json();
     if (!j.answer) throw new Error('empty');
     const html = esc(j.answer).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
     out.innerHTML = `<article class="ask-ans ai"><h3>${esc(typed)}</h3>${html}<p class="hint">${L('Explained by AI from the calculated facts below. If anything here differs from the calculated answer, trust the calculated answer.', 'नीचे दिए गणना किए गए तथ्यों से AI द्वारा समझाया गया। यदि कुछ भी गणना वाले उत्तर से अलग लगे, तो गणना वाले उत्तर पर भरोसा करें।')}</p></article>`
       + (r ? `<details open><summary>${L('The calculated answer and its factors', 'गणना वाला उत्तर और उसके कारक')}</summary>${renderAnswer(r)}</details>` : '');
   } catch (e) {
-    out.innerHTML = `<p class="hint">${L('The AI helper is not reachable right now, so here is the calculated answer.', 'AI सहायक अभी उपलब्ध नहीं है, इसलिए यह गणना वाला उत्तर है।')}</p>` + (r ? renderAnswer(r) : noTopic());
+    out.innerHTML = `<p class="hint">${e.message === 'busy' ? L('The AI helper is busy right now (its free plan allows a few questions a minute). Try again in a minute; here is the calculated answer meanwhile.', 'AI सहायक अभी व्यस्त है (मुफ़्त योजना में एक मिनट में कुछ ही प्रश्न)। एक मिनट बाद फिर पूछें; तब तक यह गणना वाला उत्तर है।') : L('The AI helper is not reachable right now, so here is the calculated answer.', 'AI सहायक अभी उपलब्ध नहीं है, इसलिए यह गणना वाला उत्तर है।')}</p>` + (r ? renderAnswer(r) : noTopic());
   }
 }
 
