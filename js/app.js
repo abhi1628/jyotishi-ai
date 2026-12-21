@@ -3,18 +3,18 @@ import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js'
 import { deepReading } from './reading.js';
 import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
-import { northIndian, southIndian, chartItems } from './charts.js';
+import { northIndian, southIndian, chartItems } from './charts.js?v=5';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
 import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, houseNom, list, tv, fmtDate } from './i18n.js';
-import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, dashaShort, vargaHouse } from './explain.js';
+import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=5';
 import { birthTimeCheck, areaSignals } from './confidence.js';
 import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=4';
-import { ASK_ENDPOINT } from './config.js?v=4';
+import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=5';
+import { ASK_ENDPOINT } from './config.js?v=5';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -131,10 +131,26 @@ function renderSaved() {
   const list = loadSaved();
   $('#saved').innerHTML = list.length ? `<h3>${t('saved')}</h3>` + list.map((x, i) => `<button class="chip" data-i="${i}">${esc(x.name)} · ${esc(x.date)}</button>`).join('') + ` <button class="chip ghost" id="clear-saved">${t('clear')}</button>` : '';
   $('#saved').onclick = (e) => {
-    if (e.target.id === 'clear-saved') { localStorage.removeItem(STORE); renderSaved(); return; }
+    if (e.target.id === 'clear-saved') { clearAll(); return; }
     const b = e.target.closest('[data-i]'); if (!b) return;
     fillForm(list[+b.dataset.i]); form.requestSubmit();
   };
+}
+// Clear removes everything this site keeps about the charts: the saved list, the answers to
+// "already married?" etc., the birth details in the address bar, the form and the open report.
+function clearAll() {
+  localStorage.removeItem(STORE);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('jyotishi-ai.status.')) localStorage.removeItem(key);
+  sessionStorage.removeItem('jyotishi-ai.tab');
+  history.replaceState(null, '', location.pathname + location.search);
+  form.reset();
+  placeInput.dataset.chosen = '';
+  current = null;
+  $('#report').innerHTML = '';
+  $('#report').hidden = true;
+  renderSaved();
+  updateTzHint();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function fillForm(x) { for (const [k, v] of Object.entries(x)) if (form.elements[k]) form.elements[k].value = v ?? ''; placeInput.dataset.chosen = x.lat ? x.place : ''; updateTzHint(); }
 function formValues() { return Object.fromEntries(['name', 'gender', 'date', 'time', 'place', 'lat', 'lon', 'tz', 'offset', 'node'].map((k) => [k, form.elements[k].value])); }
@@ -177,7 +193,17 @@ const mdText = (p) => L(MAHADASHA_TEXT[p], MAHADASHA_TEXT_HI[p]);
 
 function chartSvg(k, varga, title) {
   const { items, lagnaSign } = chartItems(k, varga, { degrees: varga === 'D1' });
-  return chartStyle === 'north' ? northIndian(items, lagnaSign, title) : southIndian(items, lagnaSign, title);
+  const labels = varga === 'D1' ? houseWords() : null; // house meanings on the birth chart and the Moon chart
+  return chartStyle === 'north' ? northIndian(items, lagnaSign, title, labels) : southIndian(items, lagnaSign, title, labels);
+}
+// Key to the small house names drawn in the chart: what each house stands for.
+function houseKey() {
+  const w = houseWords();
+  return `<details class="house-key" open><summary>${L('What each house shows (the small words in the chart)', 'हर भाव क्या दिखाता है (कुंडली में छोटे शब्द)')}</summary>
+    <p class="hint">${chartStyle === 'north'
+      ? L('Houses are counted from the Lagna: the top centre diamond is the 1st house, then anticlockwise (top left is the 2nd). The numbers in the chart are signs (1 = Aries … 12 = Pisces), not houses.', 'भाव लग्न से गिने जाते हैं: ऊपर बीच का खाना पहला भाव है, फिर उल्टी दिशा में (ऊपर बायाँ दूसरा)। कुंडली में लिखे अंक राशियाँ हैं (1 = मेष … 12 = मीन), भाव नहीं।')
+      : L('Signs are fixed in the South Indian chart; the house number is written in each box, counted from the Lagna box (marked with a slash).', 'दक्षिण भारतीय कुंडली में राशियाँ स्थिर रहती हैं; हर खाने में भाव संख्या लिखी है, जो लग्न वाले खाने (तिरछी रेखा) से गिनी गई है।')}</p>
+    <ol class="hk">${w.map((x, i) => `<li><b>${x}:</b> ${houseShort(i + 1)}</li>`).join('')}</ol></details>`;
 }
 
 const TAB_KEY = 'jyotishi-ai.tab';
@@ -319,6 +345,7 @@ function charts(k) {
       <figure>${chartSvg(k, 'D9', L('Navamsa D9', 'नवांश D9'))}<figcaption><b>${L('Navamsa (D9)', 'नवांश (D9)')}:</b> ${chartShort('D9')} ${learn('chart-D9', L('How to read it', 'कैसे पढ़ें'))}${chartReading(k, 'D9')}</figcaption></figure>
       <figure>${chartSvg(moonChart(k), 'D1', L('Chandra', 'चंद्र'))}<figcaption><b>${L('Moon chart', 'चंद्र कुंडली')}:</b> ${chartShort('Moon')} ${learn('chart-Moon', L('How to read it', 'कैसे पढ़ें'))}${chartReading(k, 'D1', { fromMoon: true })}</figcaption></figure>
     </div>
+    ${houseKey()}
     <p class="hint">${learn('style', L('How to read the chart boxes and planet short names', 'कुंडली के खाने और ग्रहों के छोटे नाम कैसे पढ़ें'))}</p>
   </section>`;
 }

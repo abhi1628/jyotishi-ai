@@ -352,3 +352,10 @@ table.sb tbody th { min-width: 150px; }
 .ask-status button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .ask-status button[aria-pressed="true"] { background: var(--grad); color: #fff; border-color: transparent; }
 .ask-status input { width: 6.5em; padding: 4px 8px; font: inherit; border: 1px solid var(--line); border-radius: 8px; }
+svg.chart .hlabel { fill: var(--accent2); opacity: .75; font-size: 10px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; letter-spacing: .02em; }
+svg.chart.south .hlabel { dominant-baseline: auto; }
+.house-key { margin: 10px 0; }
+.house-key summary { cursor: pointer; font-weight: 700; color: var(--accent2); }
+ol.hk { columns: 2; column-gap: 24px; padding-left: 1.6em; margin: 6px 0; font-size: .92rem; }
+ol.hk li { break-inside: avoid; margin: 0 0 4px; }
+@media (max-width: 640px) { ol.hk { columns: 1; } }
