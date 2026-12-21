@@ -188,17 +188,52 @@ export function planetStrength(k, sb = null) {
 export { ord };
 
 // ---------------- Planet in house reading
+// The closing verdict of a planet card. Classical reading weighs two separate things:
+// STRENGTH (bala: how much power the planet has to give results) and NATURE for this Lagna
+// (which houses it rules: good for you, neutral or a troublemaker). Strength is not goodness:
+// a strong troublemaker gives the results of its houses powerfully, the good and the hard,
+// and a weak good planet wants to help but cannot deliver fully. Lords of the 6th, 8th or 12th
+// placed in another of these houses form Vipareeta Raja Yoga (Harsha, Sarala, Vimala).
+function planetVerdict(p, h, st, f) {
+  const strong = st.label === 'Strong', weak = st.label === 'Weak';
+  const dus = DUSTHANA.includes(h);
+  const owns = f.owns || [];
+  const vip = owns.filter((x) => DUSTHANA.includes(x) && x !== h && dus);
+  const vipName = vip.length ? L(`Vipareeta Raja Yoga (${{ 6: 'Harsha', 8: 'Sarala', 12: 'Vimala' }[vip[0]]})`, `विपरीत राजयोग (${{ 6: 'हर्ष', 8: 'सरल', 12: 'विमल' }[vip[0]]})`) : '';
+  const housesTxt = owns.length ? L(`the ${list(owns.map(ord))} house${owns.length > 1 ? 's' : ''}`, `${list(owns.map(ord))} भाव`) : L('the matters it brings', 'इनके लाए विषयों');
+  const rel = owns.length ? L(`it rules ${housesTxt}`, `${housesTxt} के स्वामी`) : L(`it owns no house and acts like its sign lord ${f.dispositor}`, `किसी भाव के स्वामी नहीं, अपनी राशि के स्वामी ${pn(f.dispositor)} जैसा फल देते हैं`);
+  const place = dus ? L(` It sits in the ${ord(h)}, a difficult house (dusthana), so its results come through that house's matters and after some effort.`, ` यह ${house(h)} में है, जो दुःस्थान है, इसलिए इसके फल उस भाव के विषयों से और कुछ प्रयास के बाद मिलते हैं।`) : '';
+  const vipTxt = vip.length ? L(` It also forms ${vipName}: the lord of a difficult house sitting in another difficult house cancels those difficulties, so classically it gives a rise after hardship.`, ` यह ${vipName} भी बनाता है: एक दुःस्थान का स्वामी दूसरे दुःस्थान में बैठकर उन कठिनाइयों को काटता है, इसलिए शास्त्र के अनुसार कठिनाई के बाद उन्नति देता है।`) : '';
+  const nat = f.nature;
+  let leaning, v;
+  if (nat === 'Yogakaraka' || nat === 'Benefic') {
+    const who = nat === 'Yogakaraka' ? L('the best planet for your Lagna', 'आपके लग्न के लिए सबसे शुभ ग्रह') : L('good for your Lagna', 'आपके लग्न के लिए शुभ');
+    if (strong) { leaning = 'good'; v = L(`${p} is ${who} (${rel}) and strong: it delivers its good results fully, and its dasha is one of your best periods.`, `${pn(p)} ${who} हैं (${rel}) और बलवान हैं: ये अपने शुभ फल पूरे देते हैं, और इनकी दशा आपके सबसे अच्छे समयों में है।`); }
+    else if (weak) { leaning = 'bad'; v = L(`${p} is ${who} (${rel}) but weak: it wants to help but cannot deliver fully, so the challenging side shows more. Strengthening it helps (see remedies).`, `${pn(p)} ${who} हैं (${rel}) पर निर्बल हैं: ये मदद करना चाहते हैं पर पूरा फल नहीं दे पाते, इसलिए चुनौतीपूर्ण पक्ष अधिक दिखता है। इन्हें मज़बूत करना लाभ देता है (उपाय देखें)।`); }
+    else { leaning = 'mixed'; v = L(`${p} is ${who} (${rel}) with average strength: good results come, but partly; strengthening it helps.`, `${pn(p)} ${who} हैं (${rel}) और बल मध्यम है: शुभ फल मिलते हैं, पर आंशिक रूप से; इन्हें मज़बूत करना लाभ देता है।`); }
+  } else if (nat === 'Malefic' || nat === 'Mixed') {
+    const who = nat === 'Malefic' ? L('a troublemaker for your Lagna', 'आपके लग्न के लिए कष्टकारी') : L('mixed for your Lagna', 'आपके लग्न के लिए मिश्रित');
+    if (strong) { leaning = vip.length ? 'good' : 'mixed'; v = L(`${p} is strong but ${who} (${rel}). Strength means power, not goodness: it gives its results powerfully, both sides. The good side above (its natural qualities in this house) shows clearly, and so does the difficult side of ${owns.length ? L(`ruling ${housesTxt}`, '') : 'what it brings'}, especially in its dasha. Calm it with mantra and daan; do not strengthen it with a gemstone.`, `${pn(p)} बलवान हैं पर ${who} (${rel})। बल का अर्थ शक्ति है, शुभता नहीं: ये अपने फल प्रबलता से देते हैं, दोनों पक्ष। ऊपर लिखा शुभ पक्ष (इस भाव में इनके स्वाभाविक गुण) साफ़ दिखता है, और ${owns.length ? `${housesTxt} के स्वामी होने का` : 'इनके लाए विषयों का'} कठिन पक्ष भी, विशेषकर इनकी दशा में। मंत्र और दान से शांत रखें; रत्न से मज़बूत न करें।`); }
+    else if (weak) { leaning = vip.length ? 'mixed' : 'bad'; v = L(`${p} is ${who} (${rel}) and weak: it has little power to give good results, and the matters of ${housesTxt} need care. A weak troublemaker also has less power to harm, so keep it calm with mantra and daan, not gemstones.`, `${pn(p)} ${who} हैं (${rel}) और निर्बल हैं: शुभ फल देने की शक्ति कम है, और ${housesTxt} के विषयों पर ध्यान चाहिए। निर्बल कष्टकारी ग्रह की हानि करने की शक्ति भी कम होती है, इसलिए मंत्र और दान से शांत रखें, रत्न नहीं।`); }
+    else { leaning = vip.length ? 'good' : 'mixed'; v = L(`${p} is ${who} (${rel}) with average strength: mixed results, with the hard side more visible in its dasha. Calm it with mantra and daan.`, `${pn(p)} ${who} हैं (${rel}) और बल मध्यम है: मिला-जुला फल, कठिन पक्ष इनकी दशा में अधिक दिखता है। मंत्र और दान से शांत रखें।`); }
+  } else {
+    if (strong) { leaning = 'good'; v = L(`${p} is neutral for your Lagna (${rel}) and strong, so the good side above shows more.`, `${pn(p)} आपके लग्न के लिए सम हैं (${rel}) और बलवान हैं, इसलिए ऊपर का शुभ पक्ष अधिक दिखता है।`); }
+    else if (weak) { leaning = 'bad'; v = L(`${p} is neutral for your Lagna (${rel}) and weak, so the challenging side above shows more.`, `${pn(p)} आपके लग्न के लिए सम हैं (${rel}) और निर्बल हैं, इसलिए ऊपर का चुनौतीपूर्ण पक्ष अधिक दिखता है।`); }
+    else { leaning = 'mixed'; v = L(`${p} is neutral for your Lagna (${rel}) with average strength: both sides show at different times, especially in its dasha.`, `${pn(p)} आपके लग्न के लिए सम हैं (${rel}) और बल मध्यम है: दोनों पक्ष अलग-अलग समय पर, विशेषकर इनकी दशा में दिखते हैं।`); }
+  }
+  return { leaning, verdict: v + place + vipTxt };
+}
+
 export function houseEffects(k, strength, fn) {
   return Object.keys(k.planets).map((p) => {
     const P = k.planets[p];
     const [good, bad] = L(PLANET_IN_HOUSE, PLANET_IN_HOUSE_HI)[p][P.house - 1];
     const st = strength[p];
-    // Strong, well-placed planets deliver the good side; weak/afflicted ones the challenging side.
-    const leaning = st.score >= 60 ? 'good' : st.score < 42 ? 'bad' : 'mixed';
+    const { leaning, verdict } = planetVerdict(p, P.house, st, fn[p]);
     const owns = fn[p].owns && fn[p].owns.length
       ? L(`Lord of house ${fn[p].owns.join(' & ')}`, `${list(fn[p].owns.map(ord))} भाव का स्वामी`)
       : L(`Acts like its sign lord ${fn[p].dispositor}`, `अपनी राशि के स्वामी ${pn(fn[p].dispositor)} जैसा फल देता है`);
-    return { planet: p, house: P.house, sign: P.sign, good, bad, leaning, owns, nature: fn[p].nature, strength: st };
+    return { planet: p, house: P.house, sign: P.sign, good, bad, leaning, verdict, owns, nature: fn[p].nature, strength: st };
   });
 }
 

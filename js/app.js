@@ -1,5 +1,5 @@
 import { buildKundli, currentDasha, VARGAS } from './kundli.js';
-import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js';
+import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js?v=6';
 import { deepReading } from './reading.js';
 import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
@@ -7,13 +7,13 @@ import { northIndian, southIndian, chartItems } from './charts.js?v=5';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
 import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, houseNom, list, tv, fmtDate } from './i18n.js';
-import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=5';
+import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=6';
 import { birthTimeCheck, areaSignals } from './confidence.js';
 import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=5';
+import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=6';
 import { ASK_ENDPOINT } from './config.js?v=5';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -185,7 +185,7 @@ const badge = (label) => `<span class="badge ${String(label).toLowerCase().repla
 const bar = (score) => `<span class="bar"><span style="width:${score}%" class="${score >= 65 ? 'hi' : score >= 45 ? 'mid' : 'lo'}"></span></span><span class="num">${score}</span>`;
 // A small link to the matching tutorial; the long explanations live in the Tutorials tab.
 const learn = (key, title = L('What does this mean?', 'इसका क्या अर्थ है?')) => `<a href="#" class="learn" data-learn="${key}">ℹ️ ${title}</a>`;
-const natureTag = (n) => `<span class="badge nat-${n.toLowerCase()}">${{ Yogakaraka: L('Best planet for you', 'आपके लिए सबसे शुभ'), Benefic: L('Good for you', 'आपके लिए शुभ'), Malefic: L('Troublemaker for you', 'आपके लिए कष्टकारी'), Neutral: L('Neutral for you', 'आपके लिए सम'), Mixed: L('Mixed for you', 'आपके लिए मिश्रित') }[n] || esc(tv(n))}</span>`;
+const natureTag = (n, forYou = false) => `<span class="badge nat-${n.toLowerCase()}">${forYou ? L('For you: ', 'आपके लिए: ') : ''}${{ Yogakaraka: L('Best planet (Yogakaraka)', 'सबसे शुभ (योगकारक)'), Benefic: L('Good', 'शुभ'), Malefic: L('Troublemaker', 'कष्टकारी'), Neutral: L('Neutral', 'सम'), Mixed: L('Mixed', 'मिश्रित') }[n] || esc(tv(n))}</span>`;
 const factor = (x) => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li>${esc(x.t)}${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}</li>`;
 const TITHI_HI = ['प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पंचमी', 'षष्ठी', 'सप्तमी', 'अष्टमी', 'नवमी', 'दशमी', 'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी'];
 const VARA_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
@@ -409,11 +409,12 @@ function effects(k, a) {
   return `<section id="sec-effects" class="card"><h2><span class="ic">🌗</span>${L('What each planet is doing in your chart', 'आपकी कुंडली में हर ग्रह क्या कर रहा है')}</h2>
     ${learn('effects')}
     ${a.houseEffects.map((e) => `<article class="effect ${e.leaning}">
-      <h3>${L(`${e.planet} in the ${ord(e.house)} house`, `${house(e.house)} में ${pn(e.planet)}`)} <small>(${sn(e.sign)})</small> ${badge(e.strength.label)} ${badge(e.nature)}</h3>
+      <h3>${L(`${e.planet} in the ${ord(e.house)} house`, `${house(e.house)} में ${pn(e.planet)}`)} <small>(${sn(e.sign)})</small></h3>
+      <p class="tags"><span class="tagk">${L('Strength', 'बल')}:</span> ${badge(e.strength.label)} <span class="tagk">${L('For your Lagna', 'आपके लग्न के लिए')}:</span> ${natureTag(e.nature)}</p>
       <p class="meta">${esc(e.owns)}. ${L('Signifies', 'कारक')}: ${karaka(e.planet)}. ${L('This house is about', 'यह भाव')} ${esc(houseShort(e.house))}${L('.', ' से जुड़ा है।')} ${e.strength.notes.length ? L('Factors: ', 'कारण: ') + esc(e.strength.notes.join('; ')) + '.' : ''}</p>
       <p class="good"><b>${L('Good:', 'शुभ:')}</b> ${esc(e.good)}</p>
       <p class="bad"><b>${L('Challenging:', 'चुनौती:')}</b> ${esc(e.bad)}</p>
-      <p class="lean">${e.leaning === 'good' ? L(`${e.planet} is well-placed and strong, so the favourable results dominate.`, `${pn(e.planet)} अच्छी स्थिति में और बलवान हैं, इसलिए शुभ फल अधिक मिलते हैं।`) : e.leaning === 'bad' ? L(`${e.planet} is weak or afflicted, so the challenging side is more likely; see remedies below.`, `${pn(e.planet)} कमज़ोर या पीड़ित हैं, इसलिए चुनौतीपूर्ण पक्ष अधिक संभव है; नीचे उपाय देखें।`) : L(`${e.planet} gives mixed results; both sides show at different times, especially in its dasha.`, `${pn(e.planet)} मिश्रित फल देते हैं; दोनों पक्ष अलग-अलग समय पर, विशेषकर इनकी दशा में दिखते हैं।`)}</p>
+      <p class="lean">${esc(e.verdict)}</p>
     </article>`).join('')}
   </section>`;
 }
@@ -635,7 +636,7 @@ function remedySec(k, a) {
   return `<section id="sec-remedies" class="card"><h2><span class="ic">💎</span>${L('Planet strength &amp; remedies', 'ग्रह बल और उपाय')}</h2>
     ${learn('remedies')}
     ${a.remedies.length ? a.remedies.map((r) => `<article class="remedy">
-      <h3>${{ strengthen: L(`Strengthen ${r.planet}`, `${pn(r.planet)} को मज़बूत करें`), calm: L(`Calm ${r.planet} (shanti)`, `${pn(r.planet)} को शांत करें (शांति)`), support: L(`Support ${r.planet}`, `${pn(r.planet)} को सहारा दें`) }[r.action]} ${natureTag(r.nature)}</h3>
+      <h3>${{ strengthen: L(`Strengthen ${r.planet}`, `${pn(r.planet)} को मज़बूत करें`), calm: L(`Calm ${r.planet} (shanti)`, `${pn(r.planet)} को शांत करें (शांति)`), support: L(`Support ${r.planet}`, `${pn(r.planet)} को सहारा दें`) }[r.action]} ${natureTag(r.nature, true)}</h3>
       <p class="whybox"><b>${['Malefic', 'Mixed'].includes(r.nature) ? L(`Why is ${r.planet} a troublemaker for you?`, `${pn(r.planet)} आपके लिए कष्टकारी क्यों हैं?`) : r.nature === 'Neutral' ? L(`Why is ${r.planet} neutral for you?`, `${pn(r.planet)} आपके लिए सम क्यों हैं?`) : L(`Why is ${r.planet} good for you?`, `${pn(r.planet)} आपके लिए शुभ क्यों हैं?`)}</b> ${esc(r.why)} ${learn('nature', L('More on good and troublemaker planets', 'शुभ और कष्टकारी ग्रहों के बारे में और'))}</p>
       ${r.reasons.length ? `<p class="meta"><b>${L('Why it needs attention now', 'अभी ध्यान क्यों चाहिए')}:</b> ${esc(r.reasons.join('; '))}.</p>` : ''}
       <ul>
