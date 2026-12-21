@@ -401,4 +401,26 @@ test('Gemstones: textbook stones with plain verdicts; Saloni (Aquarius) gets Dia
     }
   });
 }
+// ---------------------------------------------------------------- Interpretation audit
+// Every judgement the report writes (planet verdicts, house factors, remedies, dasha tone) is
+// checked against the condition it claims, and yogas and doshas are re-derived from the classical
+// definitions in tests/audit-checks.mjs, on all 30 charts in both languages.
+{
+  const { auditChart } = await import('./audit-checks.mjs');
+  test('Interpretation audit: no claim contradicts the chart; yogas and doshas match independent rules (30 charts, EN + HI)', () => {
+    const problems = [];
+    for (const lang of ['en', 'hi']) {
+      setLang(lang);
+      try {
+        for (const f of fixtures) {
+          const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+          const a = fullAnalysis(k, NOW), d = deepReading(k, a, NOW);
+          for (const b of auditChart(k, a, d, lang)) problems.push(`[${lang}] ${f.name}: ${b}`);
+        }
+      } finally { setLang('en'); }
+    }
+    assert.equal(problems.length, 0, problems.slice(0, 10).join('\n'));
+  });
+}
+
 console.log(`\n${passed} tests passed`);
