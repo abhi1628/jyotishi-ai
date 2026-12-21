@@ -1,19 +1,19 @@
 import { buildKundli, currentDasha, VARGAS } from './kundli.js';
-import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js?v=6';
-import { deepReading } from './reading.js';
+import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js?v=7';
+import { deepReading } from './reading.js?v=7';
 import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
 import { northIndian, southIndian, chartItems } from './charts.js?v=5';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
 import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, houseNom, list, tv, fmtDate } from './i18n.js';
-import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=6';
+import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=7';
 import { birthTimeCheck, areaSignals } from './confidence.js';
 import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
 import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=6';
+import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=7';
 import { ASK_ENDPOINT } from './config.js?v=5';
 
 const $ = (s, el = document) => el.querySelector(s);

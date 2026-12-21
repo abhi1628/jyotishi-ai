@@ -113,7 +113,11 @@ export function planetStrength(k, sb = null) {
       const debLord = SIGN_LORD[P.sign];
       const exLord = SIGN_LORD[EXALT[p][0]];
       const inKendra = (q) => KENDRA.includes(k.planets[q].house) || KENDRA.includes(houseFrom(moonSign, k.planets[q].sign));
-      if (inKendra(debLord) || inKendra(exLord) || P.vargas.D9 === EXALT[p][0]) {
+      // BPHS / Phaladeepika: the lord of the debilitation sign, the lord of the exaltation sign, or the
+      // planet that is exalted in this sign, in a kendra from the Lagna or the Moon; the debilitation
+      // lord aspecting the planet; or the planet exalted in the navamsa.
+      const exaltedHere = SEVEN.filter((q) => q !== p && EXALT[q][0] === P.sign);
+      if (inKendra(debLord) || inKendra(exLord) || exaltedHere.some(inKendra) || (debLord !== p && aspectedSigns(debLord, k.planets[debLord].sign).includes(P.sign)) || P.vargas.D9 === EXALT[p][0]) {
         neechaBhanga = true; s += 15; plus(L('Neecha Bhanga: debility cancelled', 'नीच भंग: नीचता रद्द'));
       }
     }
@@ -172,8 +176,10 @@ export function planetStrength(k, sb = null) {
     if (['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'].includes(p)) {
       for (const q of ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']) {
         if (q !== p && Math.abs(angDiff(P.lon, k.planets[q].lon)) < 1) {
-          // Loser: the planet with the higher longitude (traditional simplification).
-          if (P.lon > k.planets[q].lon) { s -= 10; minus(L(`loses planetary war with ${q}`, `${pn(q)} से ग्रह-युद्ध में हार`)); }
+          // Winner as in Shadbala (BPHS 27.29-31): the planet with the greater total strength.
+          // Without Shadbala, fall back to the old rule (higher longitude loses).
+          const loses = sb && sb[p] && sb[q] ? sb[p].rupas < sb[q].rupas : P.lon > k.planets[q].lon;
+          if (loses) { s -= 10; minus(L(`loses planetary war with ${q}`, `${pn(q)} से ग्रह-युद्ध में हार`)); }
           else plus(L(`wins planetary war with ${q}`, `${pn(q)} से ग्रह-युद्ध में जीत`));
         }
       }
@@ -454,7 +460,12 @@ export function yogas(k, strength, fn) {
   const kendraFrom = (refSign, p) => KENDRA.includes(houseFrom(refSign, P[p].sign));
   const lordOf = (h) => SIGN_LORD[(lg + h - 1) % 12];
 
-  if (kendraFrom(P.Moon.sign, 'Jupiter')) add('Gaja Kesari Yoga', L('Gaja Kesari Yoga', 'गजकेसरी योग'), L('Jupiter is in a kendra from the Moon: intelligence, respect, lasting reputation and protection from enemies.', 'गुरु चंद्रमा से केंद्र में हैं: बुद्धि, सम्मान, स्थायी प्रतिष्ठा और शत्रुओं से रक्षा।'));
+  // Classical texts give the full result only when Jupiter (and the Moon) are not debilitated, combust or weak.
+  const gkWeak = () => {
+    const w = ['Jupiter', 'Moon'].filter((p) => strength[p].dignity === 'Debilitated' && !strength[p].neechaBhanga || strength[p].combust || strength[p].label === 'Weak');
+    return w.length ? L(` Weakened here: ${list(w)} ${w.length > 1 ? 'are' : 'is'} weak, debilitated or combust, so the yoga gives only part of its result.`, ` यहाँ यह योग कमज़ोर है: ${plist(w)} निर्बल, नीच या अस्त ${w.length > 1 ? 'हैं' : 'हैं'}, इसलिए इसका फल आंशिक मिलता है।`) : '';
+  };
+  if (kendraFrom(P.Moon.sign, 'Jupiter')) add('Gaja Kesari Yoga', L('Gaja Kesari Yoga', 'गजकेसरी योग'), L('Jupiter is in a kendra from the Moon: intelligence, respect, lasting reputation and protection from enemies.', 'गुरु चंद्रमा से केंद्र में हैं: बुद्धि, सम्मान, स्थायी प्रतिष्ठा और शत्रुओं से रक्षा।') + gkWeak());
   if (P.Sun.sign === P.Mercury.sign) add('Budhaditya Yoga', L('Budhaditya Yoga', 'बुधादित्य योग'), L('Sun and Mercury together: sharp intellect, communication and administrative ability', 'सूर्य और बुध साथ: तेज़ बुद्धि, संवाद और प्रशासनिक क्षमता') + (strength.Mercury.combust ? L(' (Mercury is combust, so results are partial).', ' (बुध अस्त है, इसलिए फल आंशिक)।') : L('.', '।')));
   if (P.Moon.sign === P.Mars.sign) add('Chandra-Mangal Yoga', L('Chandra-Mangal Yoga', 'चंद्र-मंगल योग'), L('Moon with Mars: drive to earn, enterprising and financially resourceful.', 'चंद्र के साथ मंगल: कमाने की लगन, उद्यमी और आर्थिक रूप से साधन-संपन्न।'));
   const mahapurusha = { Mars: ['Ruchaka', 'रुचक'], Mercury: ['Bhadra', 'भद्र'], Jupiter: ['Hamsa', 'हंस'], Venus: ['Malavya', 'मालव्य'], Saturn: ['Shasha', 'शश'] };
@@ -517,7 +528,8 @@ export function yogas(k, strength, fn) {
     add('Lakshmi Yoga', L('Lakshmi Yoga', 'लक्ष्मी योग'), L(`9th lord ${l9} is strong in a kendra/trikona with a strong Lagna lord: prosperity and good fortune.`, `नवमेश ${pn(l9)} केंद्र/त्रिकोण में बलवान हैं और लग्नेश भी बलवान है: समृद्धि और सौभाग्य।`));
   }
   // Saraswati yoga (Jupiter, Venus, Mercury in kendra/trikona/2nd, Jupiter strong)
-  if (['Jupiter', 'Venus', 'Mercury'].every((p) => [1, 2, 4, 5, 7, 9, 10].includes(P[p].house)) && strength.Jupiter.score >= 55) {
+  // Phaladeepika 6.92: Jupiter must be in its own, exaltation or a friend's sign.
+  if (['Jupiter', 'Venus', 'Mercury'].every((p) => [1, 2, 4, 5, 7, 9, 10].includes(P[p].house)) && ['Exalted', 'Moolatrikona', 'Own sign', 'Friendly sign'].includes(strength.Jupiter.dignity)) {
     add('Saraswati Yoga', L('Saraswati Yoga', 'सरस्वती योग'), L('Jupiter, Venus and Mercury in kendras/trikonas/2nd: learning, arts, eloquence.', 'गुरु, शुक्र और बुध केंद्र/त्रिकोण/दूसरे भाव में: विद्या, कला और वाक्पटुता।'));
   }
   // Parivartana (exchange) among any lords

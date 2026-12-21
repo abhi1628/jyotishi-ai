@@ -9,7 +9,7 @@ import { CONJUNCTIONS, ASPECT_EFFECT, SHAAP, CAREER_FIELDS, SIGN_BODY, PLANET_BO
 import { CONJUNCTIONS_HI, ASPECT_EFFECT_HI, SHAAP_HI, CAREER_FIELDS_HI, SIGN_BODY_HI, PLANET_BODY_HI, SPOUSE_SIGN_HI, HEALTH_ISSUES_HI } from './reading-data-hi.js';
 import { PLANET_KARAKA_HI } from './data-hi.js';
 import { L, pn, sn, ord, house, list, tv } from './i18n.js';
-import { whyInfluence, whyLordDusthana, whyLordWeak, whyLordStrong, whyLordWell } from './explain.js';
+import { whyInfluence, whyLordDusthana, whyLordWeak, whyLordStrong, whyLordWell, houseShort } from './explain.js';
 
 const ORDER = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
 const SEVEN = ORDER.slice(0, 7);
@@ -202,18 +202,36 @@ function afflictionNotes(k, a, h) {
   const sign = (k.lagna.sign + h - 1) % 12;
   const { occ, asp } = influencers(k, sign);
   const notes = { plus: [], minus: [] };
+  // Classical rules (BPHS, Phaladeepika): natural malefics harm the house they sit in or aspect,
+  // except (a) in the upachaya houses 3, 6 and 11 (and the 10th for Sun and Mars), where they
+  // give courage, victory over enemies and gains, and (b) in or on their own or exaltation sign,
+  // where they protect the house. A Moon close to the Sun (waning, little light) acts as a malefic.
+  const darkMoon = Math.abs(((k.planets.Moon.lon - k.planets.Sun.lon + 540) % 360) - 180) < 72;
+  const malefic = (p) => NATURAL_MALEFICS.includes(p) || (p === 'Moon' && darkMoon);
+  const protects = (p) => SIGN_LORD[sign] === p || ['Exalted', 'Moolatrikona'].includes(a.strength[p].dignity) && k.planets[p].sign === sign;
+  const upachaya = (p) => [3, 6, 11].includes(h) || (h === 10 && ['Sun', 'Mars'].includes(p));
+  const whyUpa = (p) => L(`Harsh planets are good in the 3rd, 6th and 11th houses (upachaya, "houses of growth"): there ${p} gives courage, beats rivals and brings gains for ${houseShort(h)}.`,
+    `कठोर ग्रह तीसरे, छठे और ग्यारहवें भाव (उपचय, "वृद्धि के भाव") में शुभ होते हैं: वहाँ ${pn(p)} ${houseShort(h)} के लिए साहस, विरोधियों पर जीत और लाभ देते हैं।`);
+  const whyOwn = (p) => L(`${p} is in its own or exaltation sign here, so it protects ${houseShort(h)} instead of harming it.`, `${pn(p)} यहाँ अपनी या उच्च राशि में हैं, इसलिए ${houseShort(h)} की रक्षा करते हैं, हानि नहीं।`);
   for (const p of occ) {
-    const good = (NATURAL_BENEFICS.includes(p) && a.strength[p].score >= 45) || !NATURAL_MALEFICS.includes(p);
-    (good ? notes.plus : notes.minus).push({ t: L(`${p} in the ${ord(h)} house`, `${house(h)} में ${pn(p)}`), why: whyInfluence(p, h), planet: p, kind: 'occ' });
+    const t = L(`${p} in the ${ord(h)} house`, `${house(h)} में ${pn(p)}`);
+    if (!malefic(p)) notes.plus.push({ t, why: whyInfluence(p, h), planet: p, kind: 'occ' });
+    else if (upachaya(p)) notes.plus.push({ t: t + L(' (good: house of growth)', ' (शुभ: वृद्धि का भाव)'), why: whyUpa(p), planet: p, kind: 'occ' });
+    else if (protects(p)) notes.plus.push({ t: t + L(' (own or exaltation sign)', ' (स्वराशि या उच्च)'), why: whyOwn(p), planet: p, kind: 'occ' });
+    else notes.minus.push({ t, why: whyInfluence(p, h), planet: p, kind: 'occ' });
   }
   for (const p of asp) {
     const t = L(`${p} aspects the ${ord(h)} house`, `${house(h)} पर ${pn(p)} की दृष्टि`);
     if (p === 'Jupiter' || (p === 'Venus' && a.strength.Venus.score >= 50) || (p === 'Mercury' && a.strength.Mercury.score >= 50)) notes.plus.push({ t, why: whyInfluence(p, h), planet: p, kind: 'asp' });
-    if (['Saturn', 'Mars', 'Rahu'].includes(p)) notes.minus.push({ t, why: whyInfluence(p, h), planet: p, kind: 'asp' });
+    if (['Saturn', 'Mars', 'Rahu'].includes(p)) {
+      if (SIGN_LORD[sign] === p) notes.plus.push({ t: t + L(' (its own sign)', ' (अपनी राशि पर)'), why: L(`${p} looks at its own sign, which protects ${houseShort(h)}.`, `${pn(p)} अपनी ही राशि को देखते हैं, जिससे ${houseShort(h)} की रक्षा होती है।`), planet: p, kind: 'asp' });
+      else if (![3, 6, 11].includes(h)) notes.minus.push({ t, why: whyInfluence(p, h), planet: p, kind: 'asp' });
+    }
   }
   const lord = lordOf(k, h), LP = k.planets[lord];
   const lordName = L(`${ord(h)} lord ${lord}`, `${ord(h)} भाव के स्वामी ${pn(lord)}`);
-  if (KENDRA.includes(LP.house) || TRIKONA.includes(LP.house) || [2, 11].includes(LP.house)) notes.plus.push({ t: L(`${lordName} is well placed in the ${ord(LP.house)}`, `${lordName} ${house(LP.house)} में अच्छी स्थिति में हैं`), why: whyLordWell(h), planet: lord, kind: 'lord' });
+  if (LP.house === h) notes.plus.push({ t: L(`${lordName} is in its own house`, `${lordName} अपने ही भाव में हैं`), why: L(`A lord sitting in its own house guards it, so ${houseShort(h)} is well protected.`, `अपने ही भाव में बैठा स्वामी उसकी रक्षा करता है, इसलिए ${houseShort(h)} सुरक्षित रहते हैं।`), planet: lord, kind: 'lord' });
+  else if (KENDRA.includes(LP.house) || TRIKONA.includes(LP.house) || [2, 11].includes(LP.house)) notes.plus.push({ t: L(`${lordName} is well placed in the ${ord(LP.house)}`, `${lordName} ${house(LP.house)} में अच्छी स्थिति में हैं`), why: whyLordWell(h), planet: lord, kind: 'lord' });
   if (DUSTHANA.includes(LP.house) && !DUSTHANA.includes(h)) notes.minus.push({ t: L(`${lordName} is in the ${ord(LP.house)} house (dusthana)`, `${lordName} ${house(LP.house)} (दुःस्थान) में हैं`), why: whyLordDusthana(h, LP.house), planet: lord, kind: 'lord' });
   if (a.strength[lord].label === 'Strong') notes.plus.push({ t: L(`${lordName} is strong (${a.strength[lord].dignity.toLowerCase()})`, `${lordName} बलवान हैं (${tv(a.strength[lord].dignity)})`), why: whyLordStrong(h), planet: lord, kind: 'lord' });
   if (a.strength[lord].label === 'Weak') {
@@ -362,7 +380,7 @@ export function lifeAreas(k, a, now = new Date()) {
     const weakBody = ORDER.filter((p) => S[p].label === 'Weak' || (DUSTHANA.includes(P[p].house) && NATURAL_MALEFICS.includes(p)));
     const score = scoreArea(a, [1, 6, 8], ['Sun', 'Moon'], 0);
     const fighters = [...n6.plus, ...n6.minus].filter((x) => x.kind === 'occ' && ['Saturn', 'Mars', 'Rahu', 'Ketu', 'Sun'].includes(x.planet))
-      .map((x) => ({ ...x, t: x.t + L(' (fights disease)', ' (रोग से लड़ता है)'), why: L('Harsh planets in the 6th house of disease and enemies fight those troubles, giving good immunity and the grit to recover.', 'रोग और शत्रु के छठे भाव में कठोर ग्रह उन परेशानियों से लड़ते हैं, जिससे अच्छी रोग-प्रतिरोधक क्षमता और जल्दी ठीक होने का दम मिलता है।') }));
+      .map((x) => ({ ...x, t: L(`${x.planet} in the 6th house (fights disease)`, `छठे भाव में ${pn(x.planet)} (रोग से लड़ता है)`), why: L('Harsh planets in the 6th house of disease and enemies fight those troubles, giving good immunity and the grit to recover.', 'रोग और शत्रु के छठे भाव में कठोर ग्रह उन परेशानियों से लड़ते हैं, जिससे अच्छी रोग-प्रतिरोधक क्षमता और जल्दी ठीक होने का दम मिलता है।') }));
     areas.push({
       id: 'health', houses: [1, 6, 8], karakas: [], icon: '🌿',
       bodyLead: (() => {
