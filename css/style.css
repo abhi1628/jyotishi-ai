@@ -346,3 +346,9 @@ table.sb tbody th { min-width: 150px; }
 .ask-ans .verdict { font-size: 1.02rem; }
 .ask-ans ul { margin: 2px 0; padding-left: 20px; }
 .ask-ans.ai { border-left-color: var(--accent); }
+.ask-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; margin: 12px 0 0; font-size: .92rem; }
+.ask-status small { color: var(--muted, #777); }
+.ask-status > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ask-status button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.ask-status button[aria-pressed="true"] { background: var(--grad); color: #fff; border-color: transparent; }
+.ask-status input { width: 6.5em; padding: 4px 8px; font: inherit; border: 1px solid var(--line); border-radius: 8px; }

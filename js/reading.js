@@ -260,7 +260,7 @@ export function lifeAreas(k, a, now = new Date()) {
       summary: L(`Your money houses are the 2nd (${SIGNS[hs(2)]}, savings and family wealth) and the 11th (${SIGNS[hs(11)]}, income and gains), with Jupiter as the natural significator of wealth. ${dhana.length ? `Wealth yogas present: ${list(yn)}.` : 'No major dhana yoga is formed, so wealth comes mainly through steady effort.'}`,
         `आपके धन भाव दूसरा (${sn(hs(2))}, बचत और पारिवारिक धन) और ग्यारहवाँ (${sn(hs(11))}, आय और लाभ) हैं, और गुरु धन के स्वाभाविक कारक हैं। ${dhana.length ? `धन योग उपस्थित: ${list(yn)}।` : 'कोई बड़ा धन योग नहीं बनता, इसलिए धन मुख्य रूप से लगातार मेहनत से आता है।'}`),
       plus: [...n2.plus, ...n11.plus], minus: [...n2.minus, ...n11.minus], delays,
-      timing: timingWindows(k, sigs, now),
+      sigs: sigs, timing: timingWindows(k, sigs, now),
       remedies: [...weakRemedies(a, [lordOf(k, 2), lordOf(k, 11), 'Jupiter']), L('Keep the north (Kuber) side of home clean; donate a share of income regularly (dashamsha daan); Shri Suktam on Fridays.', 'घर की उत्तर दिशा (कुबेर) साफ़ रखें; आय का एक हिस्सा नियमित दान करें (दशांश दान); शुक्रवार को श्री सूक्त।')],
     });
   }
@@ -284,7 +284,7 @@ export function lifeAreas(k, a, now = new Date()) {
       summary: L(`The 10th house is ${SIGNS[tenth]} ruled by ${l10}, which sits in the ${ord(P[l10].house)} house. Planets shaping your work: ${list(infl)}. Suitable fields: ${infl.map(career).slice(0, 3).join('; ')}. Your Amatyakaraka (Jaimini career significator) is ${amk}, pointing to ${career(amk)}. In the D10 career chart the Lagna is ${SIGNS[d10L]} and its 10th lord is ${d10lord}.`,
         `दसवाँ भाव ${sn(tenth)} राशि है, जिसके स्वामी ${pn(l10)} ${house(P[l10].house)} में हैं। आपके काम को आकार देने वाले ग्रह: ${plist(infl)}। उपयुक्त क्षेत्र: ${infl.map(career).slice(0, 3).join('; ')}। आपके अमात्यकारक (जैमिनी करियर कारक) ${pn(amk)} हैं, जो ${career(amk)} की ओर संकेत करते हैं। D10 करियर कुंडली में लग्न ${sn(d10L)} है और उसके दशमेश ${pn(d10lord)} हैं।`),
       plus: n10.plus, minus: n10.minus, delays,
-      timing: timingWindows(k, significators(k, [10], [amk, 'Sun']), now),
+      sigs: significators(k, [10], [amk, 'Sun']), timing: timingWindows(k, significators(k, [10], [amk, 'Sun']), now),
       remedies: [...weakRemedies(a, [l10, 'Sun', 'Saturn']), L('Offer water to the Sun every morning, be punctual and keep promises at work (Saturn rewards integrity), help subordinates.', 'हर सुबह सूर्य को जल चढ़ाएँ, काम पर समय के पाबंद रहें और वादे निभाएँ (शनि ईमानदारी का फल देते हैं), अधीनस्थों की मदद करें।')],
     });
   }
@@ -318,12 +318,12 @@ export function lifeAreas(k, a, now = new Date()) {
     const futureFrom = new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 20 * YEAR));
     const who = gender === 'female' ? L('husband', 'पति') : gender === 'male' ? L('wife', 'पत्नी') : L('spouse', 'जीवनसाथी');
     areas.push({
-      id: 'marriage', houses: [7], karakas: [karaka], icon: '💍', title: L('Marriage & relationships', 'विवाह और संबंध'), score, verdict: verdict(score), badge: timingLabel,
+      id: 'marriage', houses: [7], karakas: [karaka], icon: '💍', title: L('Marriage & relationships', 'विवाह और संबंध'), score, verdict: verdict(score), badge: timingLabel, delayScore,
       note: age > 32 ? L('If you are already married, these periods show when relationship matters (harmony, family events, the partner\'s fortunes) come to the fore.', 'यदि आप विवाहित हैं, तो ये समय बताते हैं कि कब संबंधों के विषय (सामंजस्य, पारिवारिक आयोजन, साथी का भाग्य) प्रमुख होंगे।') : '',
       summary: spouse + ' ' + L(`The 7th lord ${l7} is in the ${ord(P[l7].house)} house and is ${lc(S[l7].label)}; ${karaka}, the significator of the ${who}, is ${lc(S[karaka].label)} in ${SIGNS[P[karaka].sign]}. In the Navamsa (D9) the Lagna is ${SIGNS[d9L]}, its 7th lord is ${d9l7}, and ${karaka} falls in ${SIGNS[d9karaka]}${d9karaka === P[karaka].sign ? ' (vargottama, very supportive)' : ''}.${gender ? '' : ' (Select gender for a more specific karaka.)'}`,
         `सप्तमेश ${pn(l7)} ${house(P[l7].house)} में ${tv(S[l7].label)} हैं; ${who} के कारक ${pn(karaka)} ${sn(P[karaka].sign)} में ${tv(S[karaka].label)} हैं। नवांश (D9) में लग्न ${sn(d9L)} है, उसके सप्तमेश ${pn(d9l7)} हैं, और ${pn(karaka)} ${sn(d9karaka)} में हैं${d9karaka === P[karaka].sign ? ' (वर्गोत्तम, बहुत सहायक)' : ''}।${gender ? '' : ' (अधिक सटीक कारक के लिए लिंग चुनें।)'}`),
       plus: n7.plus, minus: n7.minus, delays: delays.length ? delays : [L('No major delaying factor: marriage should happen in normal course when a supporting dasha runs.', 'कोई बड़ा देरी वाला कारक नहीं: सहायक दशा आने पर विवाह सामान्य रूप से होना चाहिए।')],
-      timing: timingWindows(k, sigs, futureFrom, 20),
+      sigs: sigs, timing: timingWindows(k, sigs, futureFrom, 20),
       transits: age < 60 ? doubleTransit(k, 7, futureFrom, 10).slice(0, 4) : [],
       remedies: [
         ...weakRemedies(a, [l7, karaka]),
@@ -351,7 +351,7 @@ export function lifeAreas(k, a, now = new Date()) {
       summary: L(`The 5th house (${SIGNS[hs(5)]}) and its lord ${l5} show children; Jupiter is the natural significator. The Saptamsa (D7) Lagna is ${SIGNS[k.lagna.vargas.D7]} with Jupiter in ${SIGNS[P.Jupiter.vargas.D7]}.`,
         `पाँचवाँ भाव (${sn(hs(5))}) और उसके स्वामी ${pn(l5)} संतान दिखाते हैं; गुरु स्वाभाविक कारक हैं। सप्तांश (D7) में लग्न ${sn(k.lagna.vargas.D7)} है और गुरु ${sn(P.Jupiter.vargas.D7)} में हैं।`),
       plus: n5.plus, minus: n5.minus, delays,
-      timing: timingWindows(k, significators(k, [5], ['Jupiter']), new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 22 * YEAR)), 20),
+      sigs: significators(k, [5], ['Jupiter', lordOf(k, 9), SIGN_LORD[k.lagna.vargas.D7]]), timing: timingWindows(k, significators(k, [5], ['Jupiter', lordOf(k, 9), SIGN_LORD[k.lagna.vargas.D7]]), new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 22 * YEAR)), 20),
       remedies: [...weakRemedies(a, [l5, 'Jupiter']), L('Santan Gopal mantra (Om Devaki Sut Govind...) daily; fast on 16 Thursdays in a row; serve children and donate to schools.', 'प्रतिदिन संतान गोपाल मंत्र (ॐ देवकीसुत गोविंद...); लगातार 16 गुरुवार का व्रत; बच्चों की सेवा और विद्यालयों में दान।'), ...(shaaps.map((s) => s.remedy))],
     });
   }
@@ -398,7 +398,7 @@ export function lifeAreas(k, a, now = new Date()) {
         `लग्न ${sn(k.lagna.sign)} ${signBody(k.lagna.sign)} का स्वामी है; छठा भाव ${sn(hs(6))} (${signBody(hs(6))}) दिखाता है कि रोग कहाँ से उठ सकते हैं। ${weakBody.length ? `कमज़ोर या पीड़ित ग्रहों से ध्यान देने योग्य अंग: ${weakBody.map((p) => `${pn(p)} (${body(p)})`).join('; ')}।` : 'कोई ग्रह गंभीर रूप से पीड़ित नहीं है, जो अच्छी शारीरिक बनावट का संकेत है।'}`),
       plus: [...n1.plus, ...fighters], minus: [...n1.minus, ...n8.minus.filter((x) => x.kind !== 'lord')],
       delays: [],
-      timing: timingWindows(k, significators(k, [6, 8], []), now, 15, 4).map((t) => ({ ...t, caution: true })),
+      sigs: significators(k, [6, 8], []), timing: timingWindows(k, significators(k, [6, 8], []), now, 15, 4).map((t) => ({ ...t, caution: true })),
       remedies: [...weakRemedies(a, [lordOf(k, 1), 'Sun', 'Moon']), L('Maha Mrityunjaya mantra (108 daily) for protection; Surya Namaskar; regular routine aligned to sunrise.', 'रक्षा के लिए महामृत्युंजय मंत्र (प्रतिदिन 108); सूर्य नमस्कार; सूर्योदय के साथ नियमित दिनचर्या।')],
     });
   }
@@ -415,7 +415,7 @@ export function lifeAreas(k, a, now = new Date()) {
       summary: L(`The 4th house shows formal schooling, the 5th intelligence and the 9th higher studies. Mercury (analysis) is ${lc(S.Mercury.label)} and Jupiter (wisdom) is ${lc(S.Jupiter.label)}. The D24 education chart Lagna is ${SIGNS[k.lagna.vargas.D24]}.`,
         `चौथा भाव स्कूली शिक्षा, पाँचवाँ बुद्धि और नौवाँ उच्च शिक्षा दिखाता है। बुध (विश्लेषण) ${tv(S.Mercury.label)} और गुरु (ज्ञान) ${tv(S.Jupiter.label)} हैं। D24 शिक्षा कुंडली का लग्न ${sn(k.lagna.vargas.D24)} है।`),
       plus: [...n4.plus, ...n5.plus], minus: [...n4.minus, ...n5.minus], delays,
-      timing: timingWindows(k, significators(k, [4, 5, 9], ['Mercury', 'Jupiter']), now, 15, 4),
+      sigs: significators(k, [4, 5, 9], ['Mercury', 'Jupiter']), timing: timingWindows(k, significators(k, [4, 5, 9], ['Mercury', 'Jupiter']), now, 15, 4),
       remedies: [...weakRemedies(a, ['Mercury', 'Jupiter', lordOf(k, 5)]), L('Saraswati Vandana before study; donate stationery on Wednesdays; feed green grass to cows.', 'पढ़ाई से पहले सरस्वती वंदना; बुधवार को लेखन सामग्री दान; गायों को हरी घास।')],
     });
   }
@@ -431,7 +431,7 @@ export function lifeAreas(k, a, now = new Date()) {
         `चौथा भाव (${sn(hs(4))}), जिसके स्वामी ${pn(l4)} (${house(P[l4].house)} में) हैं, घर, भूमि और वाहन दिखाता है; मंगल भूमि, शुक्र वाहन और चंद्र घर में मन की शांति के कारक हैं। D4 लग्न: ${sn(k.lagna.vargas.D4)}।`),
       plus: n4.plus, minus: n4.minus,
       delays: saturnOn(hs(4)) ? [L('Saturn on the 4th: own property comes later or after effort, often an old or inherited property.', 'चौथे भाव पर शनि: अपनी संपत्ति देर से या मेहनत के बाद मिलती है, अक्सर पुरानी या पैतृक संपत्ति।')] : [],
-      timing: timingWindows(k, significators(k, [4], ['Mars', 'Venus']), now, 20, 4),
+      sigs: significators(k, [4], ['Mars', 'Venus']), timing: timingWindows(k, significators(k, [4], ['Mars', 'Venus']), now, 20, 4),
       remedies: [...weakRemedies(a, [l4, 'Mars', 'Moon']), L('Bhoomi puja before buying land; keep the home\'s north-east clean; serve your mother.', 'भूमि ख़रीदने से पहले भूमि पूजन; घर का उत्तर-पूर्व कोना साफ़ रखें; माता की सेवा करें।')],
     });
   }
@@ -452,7 +452,7 @@ export function lifeAreas(k, a, now = new Date()) {
       id: 'foreign', houses: [12, 9], karakas: ['Rahu'], icon: '✈️', title: L('Foreign travel & settlement', 'विदेश यात्रा और निवास'), score, verdict: ind.length >= 3 ? 'Strong foreign yoga' : ind.length >= 2 ? 'Foreign travel likely' : 'Mostly rooted at home',
       summary: L('Foreign connections are read from the 12th (foreign residence), 9th (long journeys), 7th and 3rd houses, plus Rahu (foreign lands) and movable signs.', 'विदेश के संबंध बारहवें (विदेश निवास), नौवें (लंबी यात्राएँ), सातवें और तीसरे भाव, राहु (विदेश) और चर राशियों से देखे जाते हैं।'),
       plus: ind, minus: [], delays: [],
-      timing: timingWindows(k, [...new Set(['Rahu', l12, lordOf(k, 9)])], now, 20, 4),
+      sigs: [...new Set(['Rahu', l12, lordOf(k, 9)])], timing: timingWindows(k, [...new Set(['Rahu', l12, lordOf(k, 9)])], now, 20, 4),
       remedies: ind.length ? [L('Rahu beej mantra during Rahu periods; respect the culture and law of the land you travel to.', 'राहु की अवधि में राहु बीज मंत्र; जिस देश जाएँ वहाँ की संस्कृति और कानून का सम्मान करें।')] : [L('Travel is supported in Rahu or 12th-lord periods.', 'राहु या द्वादशेश की दशा में यात्रा के योग बनते हैं।')],
     });
   }
@@ -488,7 +488,7 @@ export function lifeAreas(k, a, now = new Date()) {
       id: 'spiritual', houses: [12, 9], karakas: ['Ketu', 'Jupiter'], icon: '🕉️', title: L('Spirituality & moksha', 'आध्यात्म और मोक्ष'), score, verdict: ind.length >= 3 ? 'Deeply spiritual chart' : ind.length ? 'Spiritual inclination' : 'Worldly focus, spirituality grows with age',
       summary: L(`Moksha is read from the 12th, 9th, 5th and 8th houses, Ketu and Jupiter. Your Atmakaraka is ${ak}, whose lesson is described in the past-life section.`, `मोक्ष बारहवें, नौवें, पाँचवें और आठवें भाव, केतु और गुरु से देखा जाता है। आपके आत्मकारक ${pn(ak)} हैं, जिनका सबक पूर्वजन्म वाले भाग में बताया गया है।`),
       plus: ind, minus: [], delays: [],
-      timing: timingWindows(k, ['Ketu', 'Jupiter', l12Of(k), lordOf(k, 9)], now, 20, 3),
+      sigs: ['Ketu', 'Jupiter', l12Of(k), lordOf(k, 9)], timing: timingWindows(k, ['Ketu', 'Jupiter', l12Of(k), lordOf(k, 9)], now, 20, 3),
       remedies: [L(`Daily japa of your Ishta mantra; worship of ${remedyOf(ak)?.deity || 'your chosen deity'} (deity of the Atmakaraka); pilgrimage during Ketu or Jupiter periods.`, `प्रतिदिन अपने इष्ट मंत्र का जप; ${remedyOf(ak)?.deity || 'अपने इष्ट देव'} (आत्मकारक के देवता) की पूजा; केतु या गुरु की दशा में तीर्थयात्रा।`)],
     });
   }

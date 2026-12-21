@@ -76,15 +76,83 @@ function jobOrBusiness(k, a) {
   return { biz, job, lean };
 }
 
+
+// ---------------------------------------------------------------- Past-aware timing
+// What a jyotishi checks first: has this already happened? The same rules that give the
+// future windows are run over the past, and the person's age and (optional) own status
+// decide how the answer is framed. Each "status" is something the person can tell us.
+export const STATUS = {
+  married: { q: () => L('Are you already married?', 'क्या आप विवाहित हैं?'), year: () => L('Year of marriage (optional)', 'विवाह का वर्ष (वैकल्पिक)') },
+  children: { q: () => L('Do you already have children?', 'क्या आपकी संतान है?'), year: () => L('Year the first child was born (optional)', 'पहली संतान का जन्म वर्ष (वैकल्पिक)') },
+  house: { q: () => L('Do you already own a house or flat?', 'क्या आपका अपना घर या फ़्लैट है?'), year: () => L('Year you bought it (optional)', 'खरीदने का वर्ष (वैकल्पिक)') },
+  abroad: { q: () => L('Have you already lived or worked abroad?', 'क्या आप विदेश में रह या काम कर चुके हैं?'), year: () => L('Year you first went (optional)', 'पहली बार जाने का वर्ष (वैकल्पिक)') },
+};
+// For each question: which status applies, the age from which the event is normally
+// possible, and whether it is a one-time event (first marriage, first child) whose
+// main window may already be behind the person.
+const LIFE = {
+  marriage_when: { status: 'married', from: 18, once: true },
+  marriage_delay: { status: 'married', from: 18, once: true },
+  children: { status: 'children', from: 20, once: true },
+  property: { status: 'house', from: 21 },
+  foreign: { status: 'abroad', from: 16 },
+  money_when: { from: 18 }, career_when: { from: 18 }, job_business: { from: 18 }, education: { from: 5 }, health: { from: 0 },
+};
+// Age by which a one-time event has normally happened, from the chart's own delay factors.
+function usualBy(qid, d) {
+  const m = d.areas.find((x) => x.id === 'marriage');
+  const ds = (m && m.delayScore) || 0;
+  const marry = ds >= 4 ? 34 : ds >= 2 ? 31 : 28;
+  if (qid === 'children') { const c = d.areas.find((x) => x.id === 'children'); return marry + 4 + ((c && c.delays.length >= 2) ? 2 : 0); }
+  return marry;
+}
+// Every Antardasha between two dates whose lords signify the matter (same rule as the future windows).
+function dashaBetween(k, sigs, from, to) {
+  const out = [];
+  for (const m of k.dasha.maha) {
+    if (m.end < from || m.start > to) continue;
+    for (const s of m.sub) {
+      if (s.end < from || s.start > to) continue;
+      const score = (sigs.includes(m.lord) ? 1 : 0) + (sigs.includes(s.lord) ? 1.2 : 0);
+      if (score >= 1.2 || (score >= 1 && sigs.indexOf(m.lord) < 2)) out.push({ maha: m.lord, antar: s.lord, start: s.start < from ? from : s.start, end: s.end > to ? to : s.end, score });
+    }
+  }
+  return out;
+}
+const dtCache = new WeakMap();
+function transitBetween(k, house, from, to) {
+  let c = dtCache.get(k); if (!c) dtCache.set(k, (c = {}));
+  const key = `${house}|${from.getTime()}|${to.getTime()}`;
+  return c[key] || (c[key] = doubleTransit(k, house, from, (to - from) / YEAR));
+}
+function overlapAll(dw, tw) {
+  const out = [];
+  for (const d of dw) for (const t of tw) {
+    const s = Math.max(d.start.getTime(), t.start.getTime()), e = Math.min(d.end.getTime(), t.end.getTime());
+    if (e - s > 30 * DAY) out.push({ start: new Date(s), end: new Date(e), maha: d.maha, antar: d.antar, score: d.score });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+const ageAt = (k, t) => Math.floor((t - new Date(k.input.birthUtc)) / YEAR);
+// Check a year the person gave against the chart: was a period of the planets that bring
+// this matter running, and was the Jupiter-Saturn double transit on the house?
+function checkYear(k, sigs, house, year) {
+  const ys = new Date(year, 0, 1), ye = new Date(year, 11, 31, 23, 59);
+  const dw = dashaBetween(k, sigs, ys, ye);
+  const tw = transitBetween(k, house, new Date(year - 1, 0, 1), new Date(year + 1, 11, 31)).filter((w) => w.end > ys && w.start < ye);
+  const both = overlapAll(dw, tw).length > 0;
+  return { dw, tw, both, kind: both ? 'both' : dw.length ? 'dasha' : tw.length ? 'transit' : 'none' };
+}
+
 // Local calendar date (the same day the report shows), not the UTC one.
 const ymd = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 
 // Main entry. Returns { title, verdict, blocks: [{ h, items[] }], facts } for one question.
-export function answer(k, a, d, qid, now = new Date()) {
+export function answer(k, a, d, qid, now = new Date(), status = {}) {
   const Q = QUESTIONS.find((x) => x.id === qid);
   const ar = d.areas.find((x) => x.id === Q.area);
   const sig = areaSignals(ar);
-  const sigs = significators(k, ar.houses, ar.karakas || []);
+  const sigs = ar.sigs || significators(k, ar.houses, ar.karakas || []);
   const age = (now - new Date(k.input.birthUtc)) / YEAR;
   const blocks = [];
   const facts = { question: plain(Q.q()), area: plain(ar.title), houses: ar.houses, strength: ar.score, verdict: ar.verdict, age: Math.floor(age) };
@@ -114,14 +182,37 @@ export function answer(k, a, d, qid, now = new Date()) {
   facts.transitWindows = tr.map((w) => ({ from: ymd(w.start), to: ymd(w.end) }));
   facts.bestWindows = best.map((w) => ({ from: ymd(w.start), to: ymd(w.end), mahadasha: w.maha, antardasha: w.antar }));
   facts.significators = sigs;
+
+  // 4. The past: same rules from the age the matter becomes possible until today.
+  const life = LIFE[Q.id] || { from: 18 };
+  const st = life.status ? (status[life.status] || {}) : {};
+  const born = new Date(k.input.birthUtc);
+  const pastFrom = new Date(born.getTime() + life.from * YEAR);
+  let pastBest = [], pastDasha = [];
+  if (Q.id !== 'health' && now > pastFrom) {
+    pastDasha = dashaBetween(k, sigs, pastFrom, now).filter((w) => w.end <= now);
+    pastBest = overlapAll(pastDasha, transitBetween(k, Q.house, pastFrom, now)).filter((w) => w.end <= now);
+  }
+  const by = life.once ? usualBy(Q.id, d) : null;
+  // For a first marriage or first child, the classical rule is the first strong period after the
+  // matter becomes possible; only windows up to a few years past the usual age count.
+  const inRange = (w) => by == null || ageAt(k, w.start) <= by + 3;
+  const firstPast = life.once ? (pastBest.filter(inRange)[0] || pastDasha.filter((w) => w.score >= 2.2 && inRange(w))[0] || null) : null;
+  const likelyDone = life.once && st.has == null && age >= by + 3 && !!firstPast;
+  const yearCheck = st.has === true && st.year ? checkYear(k, sigs, Q.house, +st.year) : null;
+  facts.age = Math.floor(age);
+  facts.personSays = st.has == null ? 'not stated' : st.has ? `yes${st.year ? `, in ${st.year}` : ''}` : 'not yet';
+  facts.pastStrongWindows = (life.once ? pastBest.slice(0, 6) : pastBest.slice(-6)).map((w) => ({ from: ymd(w.start), to: ymd(w.end), ageFrom: ageAt(k, w.start), ageTo: ageAt(k, w.end), mahadasha: w.maha, antardasha: w.antar }));
+  if (life.once) { facts.usuallyHappensBy = by; facts.probablyAlreadyHappened = likelyDone; if (firstPast) facts.firstStrongPastWindow = { from: ymd(firstPast.start), to: ymd(firstPast.end), age: ageAt(k, firstPast.start) }; }
+  if (yearCheck) facts.yearCheck = { year: +st.year, dashaMatches: yearCheck.dw.length > 0, transitMatches: yearCheck.tw.length > 0 };
   if (link) facts.currentDasha = { mahadasha: link.md.lord, until: ymd(link.md.end), antardasha: link.ad && link.ad.lord, antarUntil: link.ad && ymd(link.ad.end), mahaLinked: link.m, antarLinked: !!link.a };
 
   const nowLine = link ? (link.m || link.a
     ? L(`Your running period (${link.md.lord} Mahadasha${link.ad ? `, ${link.ad.lord} Antardasha until ${fmtDate(link.ad.end)}` : ''}) is connected to this matter${link.a ? ' right now' : ''}, so it is active.`, `आपकी चल रही अवधि (${pn(link.md.lord)} महादशा${link.ad ? `, ${pn(link.ad.lord)} अंतर्दशा ${fmtDate(link.ad.end)} तक` : ''}) इस विषय से जुड़ी है, इसलिए यह विषय अभी सक्रिय है।`)
     : L(`Your running period (${link.md.lord} Mahadasha${link.ad ? `, ${link.ad.lord} Antardasha` : ''}) is not directly connected to this matter, so it is not the main focus right now.`, `आपकी चल रही अवधि (${pn(link.md.lord)} महादशा${link.ad ? `, ${pn(link.ad.lord)} अंतर्दशा` : ''}) इस विषय से सीधे नहीं जुड़ी, इसलिए अभी यह मुख्य विषय नहीं है।`)) : '';
 
-  const sigLine = L(`Planets that bring this matter: ${list(sigs)} (lords and occupants of the ${list(ar.houses.map(ord))} house${ar.houses.length > 1 ? 's' : ''}${(ar.karakas || []).length ? `, plus the significator ${list(ar.karakas)}` : ''}).`,
-    `इस विषय को लाने वाले ग्रह: ${list(sigs.map(pn))} (${list(ar.houses.map(ord))} भाव के स्वामी और वहाँ बैठे ग्रह${(ar.karakas || []).length ? `, और कारक ${list(ar.karakas.map(pn))}` : ''})।`);
+  const sigLine = L(`Planets that bring this matter: ${list(sigs)} (the lords and occupants of the ${list(ar.houses.map(ord))} house${ar.houses.length > 1 ? 's' : ''}, and the classical significators of this matter).`,
+    `इस विषय को लाने वाले ग्रह: ${list(sigs.map(pn))} (${list(ar.houses.map(ord))} भाव के स्वामी और वहाँ बैठे ग्रह, और इस विषय के शास्त्रीय कारक)।`);
 
   const winItems = (ws) => ws.map((w) => `<b>${range(w)}</b>${w.maha ? ` (${L(`${w.maha}–${w.antar}`, `${pn(w.maha)}–${pn(w.antar)}`)})` : ''}`);
   let verdict, title = Q.q();
@@ -132,7 +223,7 @@ export function answer(k, a, d, qid, now = new Date()) {
       : L('No major delay factor is present; marriage happens when a supporting period runs.', 'कोई बड़ा देरी कारक नहीं; सहायक अवधि आने पर विवाह होता है।');
     blocks.push({ h: L('Why the delay (each factor from your chart)', 'देरी क्यों (हर कारक आपकी कुंडली से)'), items: ar.delays || [] });
     blocks.push({ h: L('What still supports marriage', 'विवाह को क्या सहारा देता है'), items: ar.plus.map((x) => x.t || x) });
-    blocks.push({ h: L('When the delay can end', 'देरी कब खत्म हो सकती है'), items: best.length ? winItems(best) : winItems(ar.timing.slice(0, 3)) });
+    blocks.push({ h: (status.married || {}).has ? L('Periods ahead for married life', 'वैवाहिक जीवन के लिए आगे की अवधियाँ') : L('When the delay can end', 'देरी कब खत्म हो सकती है'), items: best.length ? winItems(best) : winItems(ar.timing.slice(0, 3)) });
     blocks.push({ h: L('What helps', 'क्या मदद करता है'), items: ar.remedies || [] });
   } else if (Q.id === 'job_business') {
     const jb = jobOrBusiness(k, a);
@@ -161,10 +252,48 @@ export function answer(k, a, d, qid, now = new Date()) {
     if ((ar.delays || []).length) blocks.push({ h: L('Delay or caution factors', 'देरी या सावधानी के कारक'), items: ar.delays });
     if ((ar.remedies || []).length) blocks.push({ h: L('What helps', 'क्या मदद करता है'), items: ar.remedies.slice(0, 3) });
   }
+  // Frame the answer by what has (probably) already happened.
+  const ages = (w) => { const x = ageAt(k, w.start), y = ageAt(k, w.end); return x === y ? `${x}` : `${x}–${y}`; };
+  const shownPast = life.once ? pastBest.slice(0, 4) : pastBest.slice(-4);
+  const pastItems = shownPast.map((w) => `<b>${range(w)}</b> (${L(`age ${ages(w)}, ${w.maha}–${w.antar}`, `आयु ${ages(w)}, ${pn(w.maha)}–${pn(w.antar)}`)})`);
+  const statusLead = {
+    married: { yes: L('You are married, so the windows ahead are for married life: harmony, family events and the partner\'s fortunes, not for a first marriage.', 'आप विवाहित हैं, इसलिए आगे की अवधियाँ वैवाहिक जीवन के लिए हैं: सामंजस्य, पारिवारिक आयोजन और साथी का भाग्य, पहले विवाह के लिए नहीं।'),
+      no: L('You are not married yet, so the windows below are for marriage itself.', 'आप अभी विवाहित नहीं हैं, इसलिए नीचे की अवधियाँ स्वयं विवाह के लिए हैं।') },
+    children: { yes: L('You already have children, so the windows ahead are for another child or for your children\'s progress and milestones.', 'आपकी संतान है, इसलिए आगे की अवधियाँ अगली संतान या संतान की प्रगति और उपलब्धियों के लिए हैं।'),
+      no: L('You do not have children yet, so the windows below are for the first child.', 'अभी संतान नहीं है, इसलिए नीचे की अवधियाँ पहली संतान के लिए हैं।') },
+    house: { yes: L('You already own a home, so the windows ahead suit another property, renovation or a vehicle.', 'आपका अपना घर है, इसलिए आगे की अवधियाँ दूसरी संपत्ति, मरम्मत या वाहन के लिए अनुकूल हैं।'),
+      no: L('You do not own a home yet, so the windows below are for buying the first one.', 'अभी अपना घर नहीं है, इसलिए नीचे की अवधियाँ पहला घर लेने के लिए हैं।') },
+    abroad: { yes: L('You have already been abroad, so the windows ahead show further travel, a move or settlement.', 'आप विदेश जा चुके हैं, इसलिए आगे की अवधियाँ आगे की यात्रा, स्थानांतरण या बसने के लिए हैं।'),
+      no: L('You have not lived abroad yet, so the windows below are for the first move.', 'आप अभी विदेश में नहीं रहे, इसलिए नीचे की अवधियाँ पहली बार जाने के लिए हैं।') },
+  };
+  let lead = '';
+  if (life.status && st.has != null) lead = statusLead[life.status][st.has ? 'yes' : 'no'];
+  else if (likelyDone) {
+    lead = L(`<b>At ${Math.floor(age)}, this has most likely already happened.</b> It usually happens by about ${by} in your chart, and the first strong window after the usual age began was <b>${range(firstPast)}</b> (age ${ages(firstPast)}). If that is right, the windows below are for ${Q.id === 'children' ? 'another child or your children\'s milestones' : 'married life'}; if it has not happened yet, they are your next chances.`,
+      `<b>${Math.floor(age)} वर्ष की आयु में, यह संभवतः पहले ही हो चुका है।</b> आपकी कुंडली में यह सामान्यतः लगभग ${by} वर्ष तक होता है, और उचित आयु के बाद पहला प्रबल समय <b>${range(firstPast)}</b> (आयु ${ages(firstPast)}) था। यदि ऐसा है, तो नीचे की अवधियाँ ${Q.id === 'children' ? 'अगली संतान या संतान की उपलब्धियों' : 'वैवाहिक जीवन'} के लिए हैं; यदि अभी नहीं हुआ, तो ये आपके अगले अवसर हैं।`);
+  } else if (life.once && st.has == null && age >= by + 3) {
+    lead = L(`At ${Math.floor(age)}, this has usually happened already (your chart's usual age is about ${by}). If it has, the windows below are for ${Q.id === 'children' ? 'another child' : 'married life'}; if not, they are your next chances.`, `${Math.floor(age)} वर्ष की आयु तक यह सामान्यतः हो चुका होता है (आपकी कुंडली में सामान्य आयु लगभग ${by})। यदि हो चुका है, तो नीचे की अवधियाँ ${Q.id === 'children' ? 'अगली संतान' : 'वैवाहिक जीवन'} के लिए हैं; यदि नहीं, तो ये आपके अगले अवसर हैं।`);
+  }
+  if (lead) {
+    verdict = lead + ' ' + verdict;
+    if (Q.id === 'marriage_delay' && (st.has === true || likelyDone)) title = L('What delayed or shaped my marriage?', 'मेरे विवाह में देरी या उसका स्वरूप किससे बना?');
+  }
+  if (yearCheck) {
+    const per = yearCheck.dw.map((w) => L(`${w.maha}–${w.antar}`, `${pn(w.maha)}–${pn(w.antar)}`));
+    const txt = {
+      both: L(`✅ ${st.year} matches your chart well: a period of the planets that bring this matter was running (${list(per)}) and Jupiter and Saturn together were on the house or its lord. This also supports the birth time.`, `✅ ${st.year} आपकी कुंडली से अच्छा मेल खाता है: इस विषय को लाने वाले ग्रहों की अवधि चल रही थी (${list(per)}) और गुरु-शनि दोनों भाव या उसके स्वामी पर थे। यह जन्म समय की भी पुष्टि करता है।`),
+      dasha: L(`✅ ${st.year} matches the dasha: a period of the planets that bring this matter was running (${list(per)}). The Jupiter–Saturn double transit was not on the house that year; that is common, as the dasha is the main trigger.`, `✅ ${st.year} दशा से मेल खाता है: इस विषय को लाने वाले ग्रहों की अवधि चल रही थी (${list(per)})। उस वर्ष गुरु-शनि का दोहरा गोचर भाव पर नहीं था; यह सामान्य है, क्योंकि मुख्य कारण दशा है।`),
+      transit: L(`⚠️ ${st.year} matches only the Jupiter–Saturn transit, not the dasha. Events normally need the dasha, so check the birth time (Summary → Birth-time check) or the date of the event.`, `⚠️ ${st.year} केवल गुरु-शनि गोचर से मेल खाता है, दशा से नहीं। घटनाओं के लिए सामान्यतः दशा चाहिए, इसलिए जन्म समय (सारांश → जन्म-समय जाँच) या घटना की तिथि जाँचें।`),
+      none: L(`⚠️ ${st.year} does not match: neither a period of the planets that bring this matter nor the Jupiter–Saturn transit was active. Check the birth time (Summary → Birth-time check) or the year.`, `⚠️ ${st.year} मेल नहीं खाता: न इस विषय के ग्रहों की अवधि थी, न गुरु-शनि गोचर। जन्म समय (सारांश → जन्म-समय जाँच) या वर्ष जाँचें।`),
+    }[yearCheck.kind];
+    blocks.unshift({ h: L(`Check against your own year (${st.year})`, `आपके बताए वर्ष (${st.year}) से जाँच`), items: [txt, (sigs.length >= 4 ? L(`How strong this check is: ${sigs.length} of the 9 planets bring this matter, so a dasha match is common; a mismatch says more than a match.`, `यह जाँच कितनी पक्की है: 9 में से ${sigs.length} ग्रह यह विषय लाते हैं, इसलिए दशा का मेल आम है; मेल न होना, मेल होने से अधिक बताता है।`)
+      : L(`How strong this check is: only ${sigs.length} of the 9 planets bring this matter, so a match is meaningful.`, `यह जाँच कितनी पक्की है: 9 में से केवल ${sigs.length} ग्रह यह विषय लाते हैं, इसलिए मेल होना महत्वपूर्ण है।`))] });
+  }
+  if (pastItems.length && Q.id !== 'health') blocks.push({ h: L('Strong windows that have already passed (dasha and transit agreed)', 'बीत चुके प्रबल समय (दशा और गोचर दोनों)'), items: [...pastItems, L('If the matter moved forward in one of these, that confirms how your chart times it.', 'यदि इनमें से किसी समय यह विषय आगे बढ़ा, तो यह पुष्टि करता है कि आपकी कुंडली समय कैसे बताती है।')] });
   blocks.unshift({ h: L('Right now', 'अभी'), items: [nowLine, sigLine].filter(Boolean) });
-  if (ar.note) blocks.push({ h: L('Note', 'ध्यान दें'), items: [ar.note] });
+  if (ar.note && st.has == null && !likelyDone) blocks.push({ h: L('Note', 'ध्यान दें'), items: [ar.note] });
   facts.verdictShown = plain(verdict);
-  return { title, verdict, blocks, facts };
+  return { title, verdict, blocks, facts, status: life.status || null, statusValue: st };
 }
 
 // Pick the question that best matches typed text (English, Hindi or Hinglish keywords).
@@ -183,7 +312,7 @@ const KEYS = [
 export const matchQuestion = (text) => (KEYS.find(([, re]) => re.test(text)) || [null])[0];
 
 // Compact chart facts for the AI helper (only computed values, nothing else).
-export function chartFacts(k, a, d, now = new Date()) {
+export function chartFacts(k, a, d, now = new Date(), status = {}) {
   const P = k.planets;
   const [md, ad] = currentDasha(k.dasha, now);
   return {
@@ -196,11 +325,13 @@ export function chartFacts(k, a, d, now = new Date()) {
     doshas: a.doshas.filter((x) => x.present).map((x) => plain(x.name)),
     mainGemstone: (() => { const m = a.gems && a.gems.stones.find((x) => x.main); return m ? { planet: m.planet, verdict: m.verdict, meaning: { recommended: 'recommended', optional: 'optional, not needed because the planet is already strong', caution: 'only after a trial and an astrologer\'s check' }[m.verdict] } : null; })(),
     today: ymd(now),
+    personSays: Object.fromEntries(Object.entries(status).map(([key, v]) => [{ married: 'married', children: 'hasChildren', house: 'ownsHome', abroad: 'beenAbroad' }[key] || key, v.has ? (v.year ? `yes, since ${v.year}` : 'yes') : 'not yet'])),
     answerRules: [
       'Copy dates exactly as written in these facts (YYYY-MM-DD) and write them as day month year; never shift a date.',
       'In Hindi write only Devanagari: planets as सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु; houses as words (सातवाँ भाव, आठवाँ भाव); signs in Hindi (मेष ... मीन). No English words or Latin letters.',
       'Mention a gemstone only if the question asks about remedies or stones, and then only with its verdict from mainGemstone.meaning.',
       'Add a doctor note only for health questions.',
+      'Use the person\'s age and personSays. If they say it already happened (married, has children...), never predict it as a first event: talk about the next stage (married life, another child). If topic.probablyAlreadyHappened is true, say first that it has most likely already happened, with topic.firstStrongPastWindow, then the next windows. If topic.yearCheck exists, say whether that year matches the chart.',
       'Lead with the direct answer to the question in 1-2 sentences, then the reasons, then the windows.',
       'List at most 3 windows, from bestWindows (use dashaWindows only if bestWindows is empty); do not list both. The app already shows the full list below your answer.',
       'transitWindows and bestWindows come from the Jupiter–Saturn double transit (Hindi: गुरु-शनि का दोहरा गोचर), never from Rahu or Ketu.',

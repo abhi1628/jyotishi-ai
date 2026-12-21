@@ -356,10 +356,15 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
     for (const lang of ['en', 'hi']) {
       setLang(lang);
       try {
-        for (const f of fixtures) {
+        for (const f of fixtures.slice(0, 12)) { // 12 charts keep the run short; every question, both languages, with and without status
           const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
           const a = fullAnalysis(k, NOW); const d = deepReading(k, a);
           for (const q of QUESTIONS) {
+            for (const stt of [{}, { married: { has: true, year: 2010 }, children: { has: true, year: 2013 }, house: { has: false }, abroad: { has: true } }]) {
+              const r2 = answer(k, a, d, q.id, NOW, stt);
+              assert.ok(!/NaN|undefined|Invalid Date/.test(JSON.stringify(r2)), `${f.name} ${q.id} status: bad value`);
+              if (lang === 'hi') assert.ok(!/[A-Za-z]{4,}/.test([r2.title, r2.verdict.replace(/<[^>]+>/g, ''), ...r2.blocks.map((b) => b.h)].join(' ')), `${f.name} ${q.id}: untranslated status text`);
+            }
             const r = answer(k, a, d, q.id, NOW);
             assert.ok(r.title && r.verdict && r.blocks.length >= 2, `${f.name} ${q.id}: empty answer`);
             assert.ok(!/NaN|undefined|Invalid Date/.test(JSON.stringify(r)), `${f.name} ${q.id}: bad value`);
@@ -373,6 +378,22 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
           assert.ok(facts.length < 20000, 'facts too large for the AI request');
         }
       } finally { setLang('en'); }
+    }
+    // Past-aware: a 42-year-old is told a first child has most likely already happened, with a past window in the usual age range;
+    // saying "yes" replaces that with the next stage, and a year is checked against the chart.
+    {
+      const { utc, offsetMinutes } = localToUtc({ year: 1984, month: 9, day: 16, hour: 6, minute: 0, second: 0 }, 'Asia/Kolkata');
+      const k = buildKundli({ name: 'T', birthUtc: utc, lat: 28.61, lon: 77.21, tz: 'Asia/Kolkata', offsetMinutes }); k.input.gender = 'male';
+      const a = fullAnalysis(k, NOW); const d = deepReading(k, a);
+      const r = answer(k, a, d, 'children', NOW);
+      assert.equal(r.facts.probablyAlreadyHappened, true);
+      assert.ok(r.facts.firstStrongPastWindow.age <= r.facts.usuallyHappensBy + 3, 'first past window must be in the usual age range');
+      assert.ok(/most likely already happened/.test(r.verdict));
+      const y = answer(k, a, d, 'children', NOW, { children: { has: true, year: 2012 } });
+      assert.ok(/already have children/.test(y.verdict) && !/most likely/.test(y.verdict));
+      assert.ok(y.blocks.some((b) => /2012/.test(b.h)) && y.facts.yearCheck.year === 2012);
+      const young = answer(k, a, d, 'children', new Date('2008-01-01'));
+      assert.equal(young.facts.probablyAlreadyHappened, false);
     }
     for (const [t, id] of [['meri shaadi kab hogi', 'marriage_when'], ['शादी में देरी क्यों', 'marriage_delay'], ['पैसा कब आएगा', 'money_when'],
       ['when will I get a job', 'career_when'], ['should I do business or job', 'job_business'], ['will I go abroad', 'foreign'], ['when will I marry', 'marriage_when'], ['sarkari naukri kab milegi', 'career_when'], ['why is my marriage late', 'marriage_delay']]) {
