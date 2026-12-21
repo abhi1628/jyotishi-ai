@@ -154,6 +154,9 @@ const HOUSE_SHORT = [
   E('expenses, foreign lands, sleep and spirituality', 'ख़र्च, विदेश, नींद और आध्यात्म'),
 ];
 export const houseShort = (h) => pick(HOUSE_SHORT[h - 1]);
+// One-word house names drawn inside the chart (classical: tanu, dhana, sahaja, sukha, putra, ripu, kalatra, ayu, bhagya, karma, labha, vyaya).
+const HOUSE_WORD = [['Self', 'तन'], ['Wealth', 'धन'], ['Courage', 'पराक्रम'], ['Home', 'सुख'], ['Children', 'संतान'], ['Enemies', 'शत्रु-रोग'], ['Marriage', 'विवाह'], ['Longevity', 'आयु'], ['Luck', 'भाग्य'], ['Career', 'कर्म'], ['Gains', 'लाभ'], ['Expenses', 'व्यय']];
+export const houseWords = () => HOUSE_WORD.map(([en, hi]) => L(en, hi));
 
 // What a planet's presence or look does to a house, in plain words.
 const DOES = {
