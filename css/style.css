@@ -208,8 +208,10 @@ table.bodymap tr.key td:first-child { color: var(--accent2); }
 table.bodymap td { vertical-align: top; }
 
 /* ---------- Tabs */
-nav.tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 2px; margin: 0 -2px 6px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+nav.tabs { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 2px; margin: 0 -2px 6px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
 nav.tabs::-webkit-scrollbar { display: none; }
+/* Phones: all tabs visible on a few rows with smaller pills; not sticky so they don't cover the report. */
+@media (max-width: 640px) { nav.tabs { position: static; gap: 5px; } nav.tabs button { padding: 6px 10px; font-size: .84rem; gap: 4px; } }
 nav.tabs button { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .92rem; cursor: pointer; white-space: nowrap; }
 nav.tabs button[aria-selected="true"] { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 4px 14px rgba(124,58,237,.25); }
 .tools { display: flex; gap: 8px; justify-content: flex-end; margin: 0 0 10px; flex-wrap: wrap; }
