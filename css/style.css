@@ -359,3 +359,5 @@ svg.chart.south .hlabel { dominant-baseline: auto; }
 ol.hk { columns: 2; column-gap: 24px; padding-left: 1.6em; margin: 6px 0; font-size: .92rem; }
 ol.hk li { break-inside: avoid; margin: 0 0 4px; }
 @media (max-width: 640px) { ol.hk { columns: 1; } }
+.effect p.tags { margin: -4px 0 6px; font-size: .88rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.effect .tagk { color: var(--muted); }
