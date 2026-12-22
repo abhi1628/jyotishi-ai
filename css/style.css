@@ -361,3 +361,6 @@ ol.hk li { break-inside: avoid; margin: 0 0 4px; }
 @media (max-width: 640px) { ol.hk { columns: 1; } }
 .effect p.tags { margin: -4px 0 6px; font-size: .88rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .effect .tagk { color: var(--muted); }
+.sb-how { background: var(--soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: .92rem; }
+.sb-how ul, ul.sb-notes { margin: 4px 0; padding-left: 1.2em; }
+table.sb td small { display: block; color: var(--muted); font-size: .75rem; }

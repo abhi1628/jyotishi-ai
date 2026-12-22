@@ -696,6 +696,27 @@ function dashaSec(k, a, cd) {
 }
 
 // ---------------- Shadbala
+// How to read the detailed Shadbala table, and what it says for this chart.
+function sbHowTo() {
+  return `<div class="sb-how"><p><b>${L('How to read this table', 'यह तालिका कैसे पढ़ें')}</b></p><ul>
+    <li>${L('It measures <b>power, not good or bad</b>. A high number means the planet can give its results strongly; whether those results are pleasant depends on whether the planet is good for your Lagna (see the planet cards).', 'यह <b>शक्ति मापती है, शुभ या अशुभ नहीं</b>। बड़ी संख्या का अर्थ है ग्रह अपने फल प्रबलता से दे सकता है; वे फल सुखद होंगे या नहीं, यह इस पर निर्भर है कि ग्रह आपके लग्न के लिए शुभ है या नहीं (ग्रह कार्ड देखें)।')}</li>
+    <li>${L('Read the <b>last three rows first</b>: the total in rupas against the rupas needed, and the result. The six rows above only show where that strength comes from.', 'पहले <b>नीचे की तीन पंक्तियाँ</b> पढ़ें: कुल रूप, आवश्यक रूप और परिणाम। ऊपर की छह पंक्तियाँ केवल बताती हैं कि यह बल कहाँ से आया।')}</li>
+    <li>${L('A <b>minus</b> in the aspects row is not "negative energy": it only means the harsh planets looking at it outweigh the gentle ones, so a little strength is taken away.', 'दृष्टि बल में <b>माइनस</b> "नकारात्मक ऊर्जा" नहीं है: इसका अर्थ केवल इतना है कि इस ग्रह को देखने वाले कठोर ग्रह कोमल ग्रहों से अधिक हैं, इसलिए थोड़ा बल घटता है।')}</li>
+    <li>${L('A dash for Sun and Moon in the motion row means that part does not apply to them, not that they are weak. The natural row is the same for everyone.', 'चेष्टा बल में सूर्य-चंद्र के लिए डैश का अर्थ है यह भाग उन पर लागू नहीं होता, कमज़ोरी नहीं। नैसर्गिक बल सबके लिए एक जैसा है।')}</li>
+  </ul></div>`;
+}
+function sbNotes(sb) {
+  const out = [];
+  for (const p of SB_PLANETS) {
+    const x = sb[p].parts, bits = [];
+    if (x.dig < 15) bits.push(L('far from its best direction (low Dig bala)', 'अपनी सबसे अच्छी दिशा से दूर (कम दिग्बल)'));
+    if (x.drik < -5) bits.push(L('more harsh than gentle aspects (minus Drik bala)', 'कोमल से अधिक कठोर दृष्टि (माइनस दृष्टि बल)'));
+    if (x.drik > 10) bits.push(L('helped by gentle aspects', 'कोमल दृष्टि से सहायता'));
+    if (!['Sun', 'Moon'].includes(p) && x.cheshta >= 40) bits.push(L('strong motion (slow or retrograde, close to the Earth)', 'प्रबल चेष्टा (धीमा या वक्री, पृथ्वी के पास)'));
+    if (bits.length) out.push(`<li><b>${pn(p)}</b> (${Math.round(sb[p].ratio * 100)}%): ${list(bits)}${L('.', '।')}</li>`);
+  }
+  return out.length ? `<p><b>${L('What stands out in your table', 'आपकी तालिका में क्या ख़ास है')}</b></p><ul class="sb-notes">${out.join('')}</ul>` : '';
+}
 function sbSec(k, a) {
   const sb = a.shadbala;
   if (!sb) return '';
@@ -726,17 +747,18 @@ function sbSec(k, a) {
     ['drik', L('Aspects (Drik)', 'दृष्टि बल'), L('good aspects received minus bad ones', 'मिली शुभ दृष्टि में से अशुभ दृष्टि घटाकर')],
   ];
   const table = `<div class="scroll"><table class="sb"><thead><tr><th>${L('Strength', 'बल')}</th>${SB_PLANETS.map((p) => `<th>${pn(p)}</th>`).join('')}</tr></thead><tbody>
-    ${PARTS.map(([key, name, what]) => `<tr><th>${name}<small>${what}</small></th>${SB_PLANETS.map((p) => `<td>${sb[p].parts[key].toFixed(1)}</td>`).join('')}</tr>`).join('')}
+    ${PARTS.map(([key, name, what]) => `<tr><th>${name}<small>${what}</small></th>${SB_PLANETS.map((p) => `<td>${key === 'cheshta' && ['Sun', 'Moon'].includes(p) ? '–' : sb[p].parts[key].toFixed(1)}</td>`).join('')}</tr>`).join('')}
     <tr class="tot"><th>${L('Total (virupas)', 'कुल (विरूप)')}</th>${SB_PLANETS.map((p) => `<td>${sb[p].total.toFixed(0)}</td>`).join('')}</tr>
     <tr class="tot"><th>${L('Rupas (÷ 60)', 'रूप (÷ 60)')}</th>${SB_PLANETS.map((p) => `<td>${sb[p].rupas.toFixed(2)}</td>`).join('')}</tr>
     <tr><th>${L('Needed (rupas)', 'आवश्यक (रूप)')}</th>${SB_PLANETS.map((p) => `<td>${SB_REQUIRED[p]}</td>`).join('')}</tr>
+    <tr class="tot"><th>${L('Result', 'परिणाम')}</th>${SB_PLANETS.map((p) => `<td>${Math.round(sb[p].ratio * 100)}%<small>${LV[sbLevel(sb[p].ratio)]}</small></td>`).join('')}</tr>
   </tbody></table></div>`;
   return `<section id="sec-shadbala" class="card"><h2><span class="ic">💪</span>${L('Shadbala: how strong each planet really is', 'षड्बल: हर ग्रह वास्तव में कितना बलवान है')}</h2>
     ${learn('shadbala', L('What is Shadbala?', 'षड्बल क्या है?'))}
     <p class="hint">${L('Six classical kinds of strength added together and compared with the minimum each planet needs. <b>120% or more = Strong</b>: delivers its results fully. <b>100 to 119% = Enough</b>: delivers. <b>85 to 99% = Below need</b>: results come with extra effort. <b>Under 85% = Weak</b>: needs support (see Remedies). The line on each bar marks 100%.', 'छह शास्त्रीय बल जोड़कर हर ग्रह के आवश्यक न्यूनतम बल से तुलना। <b>120% या अधिक = बलवान</b>: अपने फल पूरे देता है। <b>100 से 119% = पर्याप्त</b>: फल देता है। <b>85 से 99% = कम</b>: फल अतिरिक्त प्रयास से मिलते हैं। <b>85% से कम = कमज़ोर</b>: सहारा चाहिए (उपाय देखें)। हर पट्टी पर रेखा 100% दिखाती है।')}</p>
     <div class="sb-bars">${bars}</div>
     <p>${sum}</p>
-    <details><summary>${L('The six parts in detail (virupas; 60 virupas = 1 rupa)', 'छह भाग विस्तार से (विरूप; 60 विरूप = 1 रूप)')}</summary>${table}</details>
+    <details><summary>${L('The six parts in detail (virupas; 60 virupas = 1 rupa)', 'छह भाग विस्तार से (विरूप; 60 विरूप = 1 रूप)')}</summary>${sbHowTo()}${table}${sbNotes(sb)}</details>
   </section>`;
 }
 
