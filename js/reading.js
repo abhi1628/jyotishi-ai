@@ -210,7 +210,7 @@ function weakRemedies(a, planets) {
 }
 
 // Supporting / challenging factors for a house, each with a plain-language "why".
-// Items: { t, why, planet, kind: 'occ' | 'asp' | 'lord' }
+// Items: { t, why, planet, house, kind: 'occ' | 'asp' | 'lord', sub: 'dus' | 'weak' for a challenged lord }
 function afflictionNotes(k, a, h) {
   const sign = (k.lagna.sign + h - 1) % 12;
   const { occ, asp } = influencers(k, sign);
@@ -245,12 +245,13 @@ function afflictionNotes(k, a, h) {
   const lordName = L(`${ord(h)} lord ${lord}`, `${ord(h)} भाव के स्वामी ${pn(lord)}`);
   if (LP.house === h) notes.plus.push({ t: L(`${lordName} is in its own house`, `${lordName} अपने ही भाव में हैं`), why: L(`A lord sitting in its own house guards it, so ${houseShort(h)} is well protected.`, `अपने ही भाव में बैठा स्वामी उसकी रक्षा करता है, इसलिए ${houseShort(h)} सुरक्षित रहते हैं।`), planet: lord, kind: 'lord' });
   else if (KENDRA.includes(LP.house) || TRIKONA.includes(LP.house) || [2, 11].includes(LP.house)) notes.plus.push({ t: L(`${lordName} is well placed in the ${ord(LP.house)}`, `${lordName} ${house(LP.house)} में अच्छी स्थिति में हैं`), why: whyLordWell(h), planet: lord, kind: 'lord' });
-  if (DUSTHANA.includes(LP.house) && !DUSTHANA.includes(h)) notes.minus.push({ t: L(`${lordName} is in the ${ord(LP.house)} house (dusthana)`, `${lordName} ${house(LP.house)} (दुःस्थान) में हैं`), why: whyLordDusthana(h, LP.house), planet: lord, kind: 'lord' });
+  if (DUSTHANA.includes(LP.house) && !DUSTHANA.includes(h)) notes.minus.push({ t: L(`${lordName} is in the ${ord(LP.house)} house (dusthana)`, `${lordName} ${house(LP.house)} (दुःस्थान) में हैं`), why: whyLordDusthana(h, LP.house), planet: lord, kind: 'lord', sub: 'dus' });
   if (a.strength[lord].label === 'Strong') notes.plus.push({ t: L(`${lordName} is strong (${a.strength[lord].dignity.toLowerCase()})`, `${lordName} बलवान हैं (${tv(a.strength[lord].dignity)})`), why: whyLordStrong(h), planet: lord, kind: 'lord' });
   if (a.strength[lord].label === 'Weak') {
     const neg = a.strength[lord].neg.slice(0, 2);
-    notes.minus.push({ t: L(`${lordName} is weak`, `${lordName} निर्बल हैं`) + (neg.length ? ` (${neg.join('; ')})` : ''), why: whyLordWeak(h), planet: lord, kind: 'lord' });
+    notes.minus.push({ t: L(`${lordName} is weak`, `${lordName} निर्बल हैं`) + (neg.length ? ` (${neg.join('; ')})` : ''), why: whyLordWeak(h), planet: lord, kind: 'lord', sub: 'weak' });
   }
+  for (const x of [...notes.plus, ...notes.minus]) x.house = h;
   return notes;
 }
 const tag = (prefix) => (n) => ({ ...n, t: prefix + n.t });
@@ -280,7 +281,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     const dhana = a.yogas.filter((y) => /Dhana|Lakshmi|Chandra-Mangal|Durudhara|Sunapha|Vipareeta/.test(y.key));
     const score = scoreArea(a, [2, 11, 9], ['Jupiter'], dhana.length * 4);
     const delays = [];
-    if (saturnOn(hs(2)) || saturnOn(hs(11))) delays.push(L('Saturn influences the 2nd/11th houses: wealth accumulates slowly and steadily, peaking after the mid-30s.', 'दूसरे (धन) या ग्यारहवें (आय) भाव पर शनि का प्रभाव: धन धीरे-धीरे पर स्थिर रूप से जुड़ता है, और 35 वर्ष की आयु के बाद सबसे अधिक बढ़ता है।'));
+    if (saturnOn(hs(2)) || saturnOn(hs(11))) delays.push(L('Saturn influences the 2nd/11th houses: wealth accumulates slowly and steadily.', 'दूसरे (धन) या ग्यारहवें (आय) भाव पर शनि का प्रभाव: धन धीरे-धीरे पर स्थिर रूप से जुड़ता है।'));
     if (P[lordOf(k, 11)].house === 12 || P[lordOf(k, 2)].house === 12) delays.push(L('A wealth lord sits in the 12th: income tends to flow out as expenses or foreign spending; disciplined saving is essential.', 'धन भाव का स्वामी बारहवें भाव में: आय ख़र्च या विदेश पर ख़र्च के रूप में बह जाती है; अनुशासित बचत ज़रूरी है।'));
     if (P.Rahu.house === 2) delays.push(L('Rahu in the 2nd: irregular income and risky financial decisions; avoid speculation and loans.', 'दूसरे भाव में राहु: अनियमित आय और जोखिम भरे आर्थिक निर्णय; सट्टे और कर्ज़ से बचें।'));
     if (P.Rahu.house === 11) n11.plus.push({ t: L('Rahu in the 11th: large and sometimes sudden gains through networks or foreign sources', 'ग्यारहवें भाव में राहु: नेटवर्क या विदेशी स्रोतों से बड़े और कभी-कभी अचानक लाभ'), why: L('Rahu is hungry for more; in the house of gains this hunger turns into big income.', 'राहु को हमेशा अधिक चाहिए; लाभ के भाव में यह भूख बड़ी आय में बदल जाती है।') });
@@ -311,7 +312,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     if (DUSTHANA.includes(P[l10].house)) delays.push(L(`10th lord ${l10} in the ${ord(P[l10].house)}: early job changes or obstacles with superiors; service, competitive or research work suits better.`, `दशमेश ${pn(l10)} ${house(P[l10].house)} में: शुरुआत में नौकरी बदलना या वरिष्ठों से बाधाएँ; सेवा, प्रतियोगी या शोध कार्य बेहतर रहते हैं।`));
     if (P.Rahu.house === 10 || P.Ketu.house === 10) { const n = P.Rahu.house === 10 ? 'Rahu' : 'Ketu'; delays.push(L(`${n} in the 10th: an unconventional career path with sudden rises and falls; reputation must be guarded.`, `दसवें भाव में ${pn(n)}: अपरंपरागत करियर, अचानक उन्नति और गिरावट; प्रतिष्ठा की रक्षा करें।`)); }
     areas.push({
-      id: 'career', houses: [10], karakas: ['Sun', 'Saturn'], icon: '💼', title: L('Career & profession', 'करियर और व्यवसाय'), score, verdict: verdict(score),
+      id: 'career', houses: [10], karakas: ['Sun', 'Saturn'], icon: '💼', title: L('Career & profession', 'करियर और व्यवसाय'), fields: infl.map(career).slice(0, 3), score, verdict: verdict(score),
       summary: L(`The 10th house is ${SIGNS[tenth]} ruled by ${l10}, which sits in the ${ord(P[l10].house)} house. Planets shaping your work: ${list(infl)}. Suitable fields: ${infl.map(career).slice(0, 3).join('; ')}. Your Amatyakaraka (Jaimini career significator) is ${amk}, pointing to ${career(amk)}. In the D10 career chart the Lagna is ${SIGNS[d10L]} and its 10th lord is ${d10lord}.`,
         `दसवाँ भाव ${sn(tenth)} राशि है, जिसके स्वामी ${pn(l10)} ${house(P[l10].house)} में हैं। आपके काम को आकार देने वाले ग्रह: ${plist(infl)}। उपयुक्त क्षेत्र: ${infl.map(career).slice(0, 3).join('; ')}। आपके अमात्यकारक (जैमिनी करियर कारक) ${pn(amk)} हैं, जो ${career(amk)} की ओर संकेत करते हैं। D10 करियर कुंडली में लग्न ${sn(d10L)} है और उसके दशमेश ${pn(d10lord)} हैं।`),
       plus: n10.plus, minus: n10.minus, delays,
@@ -328,7 +329,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     const n7 = afflictionNotes(k, a, 7);
     const delays = [];
     let delayScore = 0;
-    if (saturnOn(seventh)) { delays.push(L('Saturn aspects or occupies the 7th house: marriage tends to happen later (often after 28–30) or after some obstacles; the partner may be mature or older.', 'शनि सातवें भाव में हैं या उसे देखते हैं: विवाह प्रायः देर से (अक्सर 28–30 के बाद) या कुछ बाधाओं के बाद होता है; साथी परिपक्व या उम्र में बड़ा हो सकता है।') + (l7 === 'Saturn' ? L(' As Saturn is also the 7th lord, the marriage is stable and loyal once formed.', ' शनि स्वयं सप्तमेश हैं, इसलिए एक बार विवाह होने पर वह स्थिर और वफ़ादार रहता है।') : '')); delayScore += 2; }
+    if (saturnOn(seventh)) { delays.push(L('Saturn aspects or occupies the 7th house: marriage may happen later or after some obstacles; the partner may be mature or older.', 'शनि सातवें भाव में हैं या उसे देखते हैं: विवाह देर से या कुछ बाधाओं के बाद होता है; साथी परिपक्व या उम्र में बड़ा हो सकता है।') + (l7 === 'Saturn' ? L(' As Saturn is also the 7th lord, the marriage is stable and loyal once formed.', ' शनि स्वयं सप्तमेश हैं, इसलिए एक बार विवाह होने पर वह स्थिर और वफ़ादार रहता है।') : '')); delayScore += 2; }
     if (l7 !== 'Saturn' && saturnOn(P[l7].sign)) { delays.push(L(`Saturn influences the 7th lord ${l7}: commitment takes time, families or circumstances slow things down.`, `शनि सप्तमेश ${pn(l7)} को प्रभावित करते हैं: प्रतिबद्धता में समय लगता है, परिवार या परिस्थितियाँ चीज़ें धीमी करती हैं।`)); delayScore += 1; }
     if (saturnOn(P[karaka].sign) && karaka !== 'Saturn') { delays.push(L(`Saturn influences ${karaka}, the marriage significator: emotional caution delays decisions.`, `शनि विवाह कारक ${pn(karaka)} को प्रभावित करते हैं: भावनात्मक सतर्कता निर्णयों में देरी करती है।`)); delayScore += 1; }
     if (P.Moon.sign === P.Saturn.sign) { delays.push(L('Moon with Saturn (Punarphoo dosha): repeated postponements or changes of mind around marriage dates.', 'चंद्र के साथ शनि (पुनर्फू दोष): विवाह की तिथियों में बार-बार टालना या मन बदलना।')); delayScore += 1.5; }
@@ -338,7 +339,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     if (mangal && !/cancel/i.test(mangal.severity)) { delays.push(L(`Mangal dosha (${mangal.severity}): matching with a partner having a similar Mars placement is advised; heat and arguments must be managed.`, `मंगल दोष (${tv(mangal.severity)}): ऐसे साथी से मिलान की सलाह है जिसका मंगल भी ऐसा ही हो; गर्मी और बहस को संभालना होगा।`)); delayScore += 1; }
     if (S[karaka].combust || S[karaka].dignity === 'Debilitated') { delays.push(L(`${karaka} is ${S[karaka].combust ? 'combust' : 'debilitated'}: satisfaction in marriage needs conscious effort.`, `${pn(karaka)} ${S[karaka].combust ? 'अस्त' : 'नीच'} हैं: विवाह में संतोष के लिए सजग प्रयास चाहिए।`)); delayScore += 1; }
     if (P.Sun.house === 7) { delays.push(L('Sun in the 7th: ego clashes with the partner; marriage may come a little later.', 'सातवें भाव में सूर्य: साथी से अहं का टकराव; विवाह थोड़ा देर से हो सकता है।')); delayScore += 0.5; }
-    const timingLabel = delayScore >= 4 ? L('Significant delay likely (around 30–34 or later)', 'काफ़ी देरी संभव (लगभग 30–34 या बाद में)') : delayScore >= 2 ? L('Some delay likely (around 27–31)', 'कुछ देरी संभव (लगभग 27–31)') : L('Timely marriage indicated (mid-20s to around 28)', 'समय पर विवाह के संकेत (लगभग 24 से 28)');
+    const timingLabel = delayScore >= 4 ? L('Significant delay possible', 'काफ़ी देरी संभव') : delayScore >= 2 ? L('Some delay possible', 'कुछ देरी संभव') : L('No major delay shown', 'बड़ी देरी के संकेत नहीं');
     const d9L = k.lagna.vargas.D9, d9l7 = SIGN_LORD[(d9L + 6) % 12];
     const d9karaka = P[karaka].vargas.D9;
     const score = scoreArea(a, [7, 2, 11], [karaka, l7], -delayScore * 2);
@@ -349,7 +350,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     const futureFrom = new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 20 * YEAR));
     const who = gender === 'female' ? L('husband', 'पति') : gender === 'male' ? L('wife', 'पत्नी') : L('spouse', 'जीवनसाथी');
     areas.push({
-      id: 'marriage', houses: [7], karakas: [karaka], icon: '💍', title: L('Marriage & relationships', 'विवाह और संबंध'), score, verdict: verdict(score), badge: timingLabel, delayScore,
+      id: 'marriage', houses: [7], karakas: [karaka], icon: '💍', spouse, title: L('Marriage & relationships', 'विवाह और संबंध'), score, verdict: verdict(score), badge: age > 32 || (status.married && status.married.has) ? '' : timingLabel, delayScore,
       note: age > 32 ? L('If you are already married, these periods show when relationship matters (harmony, family events, the partner\'s fortunes) come to the fore.', 'यदि आप विवाहित हैं, तो ये समय बताते हैं कि कब संबंधों के विषय (सामंजस्य, पारिवारिक आयोजन, साथी का भाग्य) प्रमुख होंगे।') : '',
       summary: spouse + ' ' + L(`The 7th lord ${l7} is in the ${ord(P[l7].house)} house and is ${lc(S[l7].label)}; ${karaka}, the significator of the ${who}, is ${lc(S[karaka].label)} in ${SIGNS[P[karaka].sign]}. In the Navamsa (D9) the Lagna is ${SIGNS[d9L]}, its 7th lord is ${d9l7}, and ${karaka} falls in ${SIGNS[d9karaka]}${d9karaka === P[karaka].sign ? ' (vargottama, very supportive)' : ''}.${gender ? '' : ' (Select gender for a more specific karaka.)'}`,
         `सप्तमेश ${pn(l7)} ${house(P[l7].house)} में ${tv(S[l7].label)} हैं; ${who} के कारक ${pn(karaka)} ${sn(P[karaka].sign)} में ${tv(S[karaka].label)} हैं। नवांश (D9) में लग्न ${sn(d9L)} है, उसके सप्तमेश ${pn(d9l7)} हैं, और ${pn(karaka)} ${sn(d9karaka)} में हैं${d9karaka === P[karaka].sign ? ' (वर्गोत्तम, बहुत सहायक)' : ''}।${gender ? '' : ' (अधिक सटीक कारक के लिए लिंग चुनें।)'}`),
@@ -513,7 +514,7 @@ export function lifeAreas(k, a, now = new Date(), status = {}) {
     const shraddh = (who) => L(`In memory of your ${who}: tarpan and shraddh on the tithi of passing and in Pitru Paksha, and food for the needy in ${who === 'father' ? 'his' : 'her'} name.`, `${who === 'father' ? 'पिता' : 'माता'} की स्मृति में: पुण्यतिथि और पितृ पक्ष में तर्पण व श्राद्ध, और उनके नाम से ज़रूरतमंदों को भोजन।`);
     areas.push({
       id: 'parents', houses: [9, 4], karakas: ['Sun', 'Moon'], icon: '👪', title: L('Father & mother', 'पिता और माता'),
-      score: living.length ? Math.round(avg(living)) : null, legacy,
+      score: living.length ? Math.round(avg(living)) : null, legacy, father: noF ? null : father, mother: noM ? null : mother,
       verdict: !living.length ? L('Their blessings', 'उनका आशीर्वाद')
         : noF ? L(`Mother: ${vshort(verdict(mother))}`, `माता: ${vshort(verdict(mother))}`)
         : noM ? L(`Father: ${vshort(verdict(father))}`, `पिता: ${vshort(verdict(father))}`)
@@ -596,7 +597,7 @@ export function keyInsights(k, a, areas, rel) {
     out.push(L(`${c.pair.join('–')} are tightly conjunct in the ${ord(c.house)} house: ${first}.`, `${c.pair.map(pn).join('–')} ${house(c.house)} में बहुत पास-पास युति में हैं: ${first}।`));
   }
   const marriage = areas.find((x) => x.id === 'marriage');
-  if (marriage) out.push(L(`Marriage timing: ${marriage.badge.toLowerCase()}.`, `विवाह का समय: ${marriage.badge}।`));
+  if (marriage && marriage.badge) out.push(L(`Marriage timing: ${marriage.badge.toLowerCase()}.`, `विवाह का समय: ${marriage.badge}।`));
   const dosh = a.doshas.filter((d) => d.present && !/cancel|Low/.test(d.severity || ''));
   if (dosh.length) out.push(L('Doshas to address: ', 'ध्यान देने योग्य दोष: ') + list(dosh.map((d) => d.name)) + L('.', '।'));
   return out;

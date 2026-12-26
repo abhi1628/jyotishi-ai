@@ -328,8 +328,8 @@ export function doshas(k, strength, now = new Date()) {
     const type = L(KAAL_SARP_NAMES, KAAL_SARP_NAMES_HI)[P.Rahu.house - 1];
     out.push({
       key: 'kaalsarp', name: L(`Kaal Sarp Dosha (${type})`, `काल सर्प दोष (${type})`), present: true, severity: full ? 'Full' : 'Partial',
-      detail: L(`All seven planets are hemmed between Rahu (house ${P.Rahu.house}) and Ketu (house ${P.Ketu.house}). Life tends to move in sudden swings, with efforts sometimes blocked until the nodes are pacified; results improve markedly after the mid-30s. ${type} Kaal Sarp especially affects the matters of houses ${P.Rahu.house} and ${P.Ketu.house}.`,
-        `सातों ग्रह राहु (${house(P.Rahu.house)}) और केतु (${house(P.Ketu.house)}) के बीच घिरे हैं। जीवन में अचानक उतार-चढ़ाव आते हैं और कभी-कभी प्रयास अटक जाते हैं; 35 वर्ष के बाद परिणाम काफ़ी सुधरते हैं। ${type} काल सर्प विशेष रूप से ${house(P.Rahu.house)} और ${house(P.Ketu.house)} के विषयों को प्रभावित करता है।`),
+      detail: L(`All seven planets are hemmed between Rahu (house ${P.Rahu.house}) and Ketu (house ${P.Ketu.house}). Life tends to move in sudden swings, with efforts sometimes blocked until the nodes are pacified; tradition says it eases with age. ${type} Kaal Sarp especially affects the matters of houses ${P.Rahu.house} and ${P.Ketu.house}.`,
+        `सातों ग्रह राहु (${house(P.Rahu.house)}) और केतु (${house(P.Ketu.house)}) के बीच घिरे हैं। जीवन में अचानक उतार-चढ़ाव आते हैं और कभी-कभी प्रयास अटक जाते हैं; परंपरा के अनुसार उम्र के साथ इसका असर कम होता है। ${type} काल सर्प विशेष रूप से ${house(P.Rahu.house)} और ${house(P.Ketu.house)} के विषयों को प्रभावित करता है।`),
       remedies: L(['Kaal Sarp shanti puja at Trimbakeshwar (Nashik) or Ujjain, especially on Nag Panchami', 'Maha Mrityunjaya mantra daily (108 times)', 'Rahu and Ketu beej mantras', 'Offer milk on a Shivling on Mondays; worship of Nag Devta'],
         ['त्र्यंबकेश्वर (नासिक) या उज्जैन में काल सर्प शांति पूजा, विशेषकर नाग पंचमी पर', 'प्रतिदिन महामृत्युंजय मंत्र (108 बार)', 'राहु और केतु के बीज मंत्र', 'सोमवार को शिवलिंग पर दूध चढ़ाएँ; नाग देवता की पूजा']),
     });

@@ -34,7 +34,7 @@ const TERMS = {
   Strong: 'बलवान', Moderate: 'मध्यम', Weak: 'निर्बल',
   Benefic: 'शुभ', Malefic: 'अशुभ', Neutral: 'सम', Yogakaraka: 'योगकारक', Mixed: 'मिश्रित',
   'Well supported': 'अच्छा समर्थन', 'Needs care': 'ध्यान चाहिए',
-  High: 'उच्च', Medium: 'मध्यम', Mild: 'हल्का', Low: 'कम', 'Low (cancelled)': 'कम (भंग)', Full: 'पूर्ण', Partial: 'आंशिक', Present: 'उपस्थित', 'Not present': 'नहीं है',
+  High: 'अधिक', Medium: 'मध्यम', Mild: 'हल्का', Low: 'कम', 'Low (cancelled)': 'कम (भंग)', Full: 'पूर्ण', Partial: 'आंशिक', Present: 'उपस्थित', 'Not present': 'नहीं है',
   'Strong indication': 'प्रबल संकेत', 'Clear indication': 'स्पष्ट संकेत', 'Mild indication': 'हल्का संकेत',
   'Excellent promise': 'उत्तम संभावना', 'Good promise': 'अच्छी संभावना', 'Average, effort-based': 'औसत, परिश्रम से', 'Needs support': 'सहारे की ज़रूरत',
   'Strong foreign yoga': 'प्रबल विदेश योग', 'Foreign travel likely': 'विदेश यात्रा संभव', 'Mostly rooted at home': 'अधिकतर अपने देश में', 'Deeply spiritual chart': 'गहरी आध्यात्मिक कुंडली', 'Spiritual inclination': 'आध्यात्मिक झुकाव', 'Worldly focus, spirituality grows with age': 'सांसारिक ध्यान, उम्र के साथ आध्यात्म बढ़ता है',

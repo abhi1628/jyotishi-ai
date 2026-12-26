@@ -383,3 +383,29 @@ table.sb td small { display: block; color: var(--muted); font-size: .75rem; }
 .sum th { width: 36%; padding-right: 10px; color: var(--muted); font-weight: 600; font-size: .86rem; }
 .sum tr:first-child th, .sum tr:first-child td { border-top: 0; }
 .ask-status.parents { margin: 8px 0; }
+
+/* Plain-language reading: lead paragraph, effect tables, folded technical details */
+.lead { margin: 0 0 14px; font-size: 1.05rem; line-height: 1.7; }
+.sum .s.wide { grid-column: 1 / -1; }
+.sum ol { margin: 0; padding-left: 22px; }
+.sum ol li { margin: 8px 0; }
+.sum small, ul.pts small, .cause { color: var(--muted); font-size: .84rem; }
+.sum thead th { width: auto; padding: 4px 8px 6px 0; }
+.sum .why3 td { padding-right: 8px; overflow-wrap: break-word; }
+.sum .why3 thead th:nth-child(1) { width: 33%; }
+.sum .places, .sum .why3 { table-layout: fixed; }
+.sum .places thead th:nth-child(1) { width: 25%; }
+.sum .places thead th:nth-child(2) { width: 22%; }
+.sum .places tbody th { color: var(--ink); }
+.sum .places tbody th small { display: block; font-weight: 400; }
+.sum .places tr:not(.h) td { border-top-style: dashed; }
+.sum .places .pl { padding-right: 6px; }
+.sum .places td span { display: block; margin-bottom: 2px; }
+.area .plain { font-size: 1.03rem; }
+ul.pts li { margin: 6px 0; }
+ul.pts small { display: block; }
+.nowrap { white-space: nowrap; }
+details.tech { margin: 6px 0; }
+details.tech > summary { color: var(--muted); font-weight: 500; font-size: .86rem; }
+details.tech[open] { border-left: 3px solid var(--line); padding-left: 12px; }
+.sum .why3, .sum .places { font-size: .9rem; }

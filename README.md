@@ -33,11 +33,11 @@ The report is split into **tabs** (Summary, Ask, Charts, Life areas, Health, Pla
 
 | Section | What it covers |
 | --- | --- |
-| **Summary** | One plain screen: the **king** of the chart, what is **running now and next**, main strengths, what to take care of, stones to wear and avoid, **Ishta Dev** (lord of the 5th house), and a do and don't. A short warning appears on top when a few minutes of birth-time error would change the chart. Below it, collapsed: the D1 chart, score tiles for every life area, the **birth-time check** and full birth details with panchang |
+| **Summary** | A reading in everyday words: an opening verdict, a table of **where the planets sit and their effect on life**, strongest sides, **what is challenging and why**, the running dasha and what changes next, three simple remedies with the reason for each, stones and **Ishta Dev**. A short warning appears on top when a few minutes of birth-time error would change the chart. Below it, collapsed: the D1 chart, score tiles, the **birth-time check** and full birth details with panchang |
 | **Ask** | Ready questions (when will I marry, why the delay, when will money come, job or business, foreign, children, property, ancestral property, health, education). Each answer is worked out from the chart: is it promised (house, lord, significator, with every factor listed), what delays it, and **when**: the dasha periods of the planets that bring it, with the strongest windows where the Jupiter–Saturn double transit agrees, plus shorter pratyantar windows for the next 3 years. Rahu and Ketu count for the lord of their sign. Typed questions go to the nearest topic, and can optionally be explained by an AI (Groq) that sees only the calculated facts (see [`worker/`](worker/README.md)) |
 | **Charts** | Rashi (D1), Navamsa (D9) and Chandra Kundli, in **North Indian or South Indian** style |
 | **The King** | Your Lagna lord as the chart's King: how strong it is, whether it can balance weak planets, which weak planets it directly oversees and which are its enemies |
-| **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each one has a 0–100 score, supporting and challenging factors, **delay analysis**, **timing** from upcoming dasha periods, and remedies |
+| **Life areas** | Wealth, career, marriage, children, health, education, property and vehicles, foreign settlement, father and mother, spirituality. Each card says in plain words what it means, what helps, what needs care, when it comes into focus and what to do. The 0–100 score is shown, and all factors, delay analysis, dasha periods and remedies are folded under **Why?** |
 | **Health** | Which planet governs which body parts and how strong each is for you, plus **possible health tendencies** listed when two or more risk factors (weakness, combustion, links to the 6th/8th/12th houses) combine, with the factors spelled out (an indication, not a diagnosis) |
 | **Marriage detail** | 7th house, 7th lord, Venus or Jupiter (by gender), Navamsa, Mangal dosha, Saturn's influence, an estimate of when marriage is likely, and **Jupiter–Saturn double transit** windows |
 | **Planet effects** | Each of the nine grahas in its house, with good and challenging results weighted by its actual strength, plus dignity, functional nature for your ascendant, and the houses it rules |
@@ -121,6 +121,7 @@ The tests cover the ayanamsa, the ascendant geometry, historical time zones, Swi
 | `js/astro.js` | Sidereal positions, Lahiri ayanamsa, mean and true nodes, ascendant, sunrise |
 | `js/kundli.js` | Chart assembly, nakshatra, 13 divisional charts, panchang, Vimshottari dasha |
 | `js/analysis.js` | Dignity, strength, functional nature, house judgement, doshas, yogas, karma, remedies |
+| `js/plain.js` | Everyday wording (EN + HI) for every planet, life area, dasha, dosha, yoga and remedy, chosen by the same factors as the detailed reading |
 | `js/reading.js` | In-depth reading: the King, conjunctions and aspects, shaap, life areas, timing, double transits |
 | `js/data.js`, `js/reading-data.js` | Classical reference data and interpretation texts |
 | `js/data-hi.js`, `js/reading-data-hi.js` | Hindi versions of the interpretation texts |

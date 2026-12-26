@@ -271,7 +271,7 @@ export function answer(k, a, d, qid, now = new Date(), status = {}) {
             : L(`Before that, a supporting dasha period comes on ${fmtDate(firstDasha.start)}.`, `उससे पहले ${fmtDate(firstDasha.start)} से एक सहायक दशा आती है।`)) : ''))
       : firstDasha ? L(`The next supporting period starts <b>${fmtDate(firstDasha.start)}</b> (dasha); no Jupiter–Saturn transit overlaps it in the next 10 years, so expect a gradual rather than a sudden result.`, `अगली सहायक अवधि <b>${fmtDate(firstDasha.start)}</b> से (दशा); अगले 10 वर्षों में गुरु-शनि गोचर इससे नहीं मिलता, इसलिए अचानक नहीं, धीरे-धीरे परिणाम की अपेक्षा करें।`)
       : L('No strongly supporting period falls in the coming years; steady effort and remedies matter most.', 'आने वाले वर्षों में कोई प्रबल सहायक अवधि नहीं; लगातार प्रयास और उपाय सबसे अधिक मायने रखते हैं।'));
-    if (ar.badge) blocks.push({ h: L('Expected age range (from the delay factors)', 'संभावित आयु (देरी कारकों से)'), items: [plain(ar.badge)] });
+    if (ar.badge) blocks.push({ h: L('Early or late (from the delay factors)', 'जल्दी या देर से (देरी कारकों से)'), items: [plain(ar.badge)] });
     if (best.length) blocks.push({ h: L('Strongest windows (dasha and transit agree)', 'सबसे प्रबल समय (दशा और गोचर दोनों)'), items: winItems(best) });
     blocks.push({ h: Q.id === 'health' ? L('Periods needing care (dasha of 6th/8th lords)', 'ध्यान की अवधियाँ (छठे/आठवें भाव के स्वामियों की दशा)') : L('Supporting dasha periods', 'सहायक दशा अवधियाँ'), items: ar.timing.map((w) => `<b>${range(w)}</b> (${L(`${w.maha}–${w.antar}`, `${pn(w.maha)}–${pn(w.antar)}`)})`) });
     blocks.push(pratyBlock);
