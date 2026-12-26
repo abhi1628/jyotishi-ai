@@ -3,7 +3,7 @@
 // promise, delay factors, timing and remedies. Text is bilingual through L().
 import { siderealAt } from './astro.js';
 import { signOf } from './kundli.js';
-import { aspectsOn, aspectedSigns, remedyOf } from './analysis.js';
+import { aspectsOn, aspectedSigns, remedyOf, orbOf } from './analysis.js';
 import { SIGNS, SIGN_LORD, FRIENDS, PLANET_KARAKA, NATURAL_BENEFICS, NATURAL_MALEFICS, PLANET_HINDI } from './data.js';
 import { CONJUNCTIONS, ASPECT_EFFECT, SHAAP, CAREER_FIELDS, SIGN_BODY, PLANET_BODY, SPOUSE_SIGN, HEALTH_ISSUES } from './reading-data.js';
 import { CONJUNCTIONS_HI, ASPECT_EFFECT_HI, SHAAP_HI, CAREER_FIELDS_HI, SIGN_BODY_HI, PLANET_BODY_HI, SPOUSE_SIGN_HI, HEALTH_ISSUES_HI } from './reading-data-hi.js';
@@ -125,11 +125,13 @@ export function curses(k) {
     if (kar === l5) link.push(L('lord of the 5th house', 'पाँचवें भाव के स्वामी'));
     if (kar === l9) link.push(L('lord of the 9th house', 'नौवें भाव के स्वामी'));
     const special = kar === 'Mars' && with_.includes('Ketu');
+    // Planets more than 15 degrees apart in the sign touch only lightly, so the sign of a shaap is mild.
+    const wide = with_.every((m) => orbOf(k, kar, m) > 15);
     if (!link.length && !special && with_.length < 2) continue;
     const two = karakaOf(kar).split(/,\s*/).slice(0, 2);
     out.push({
       ...T[kar], karaka: kar, progeny: P[kar].house === 5 || kar === l5,
-      strength: link.length && with_.length > 1 ? 'Strong indication' : link.length || special ? 'Clear indication' : 'Mild indication',
+      strength: wide ? 'Mild indication' : link.length && with_.length > 1 ? 'Strong indication' : link.length || special ? 'Clear indication' : 'Mild indication',
       why: L(`${kar} (karaka of ${two.join(' and ')}) is afflicted by ${list(with_)}${link.length ? `, and it is ${list(link)}` : ''}.`,
         `${pn(kar)} (${two.join(' और ')} के कारक) ${plist(with_)} से पीड़ित हैं${link.length ? `, और ${list(link)} हैं` : ''}।`),
     });
@@ -143,6 +145,17 @@ export function curses(k) {
 }
 
 // ---------------------------------------------------------------- Timing
+// How strongly a period lord brings a matter: 1 if it signifies it, 0.9 if it is Rahu or Ketu
+// acting for the lord of its sign (BPHS: the nodes give the results of their dispositor), else 0.
+export const nodeLord = (k, p) => (p === 'Rahu' || p === 'Ketu' ? SIGN_LORD[k.planets[p].sign] : null);
+export const actsFor = (k, sigs, p) => (!sigs.includes(p) && sigs.includes(nodeLord(k, p)) ? nodeLord(k, p) : null);
+export const lordWeight = (k, sigs, p) => (sigs.includes(p) ? 1 : actsFor(k, sigs, p) ? 0.9 : 0);
+// Score of a Mahadasha-Antardasha pair for a matter; 0 when the pair does not bring it.
+export function periodScore(k, sigs, maha, antar) {
+  const m = lordWeight(k, sigs, maha), s = lordWeight(k, sigs, antar);
+  return s > 0 || (m === 1 && sigs.indexOf(maha) < 2) ? m + 1.2 * s : 0;
+}
+
 // Upcoming dasha periods (maha / antar) whose lords signify an area.
 export function timingWindows(k, sigs, now = new Date(), years = 25, limit = 5) {
   const out = [];
@@ -151,8 +164,8 @@ export function timingWindows(k, sigs, now = new Date(), years = 25, limit = 5) 
     if (m.end < now || m.start.getTime() > end) continue;
     for (const s of m.sub) {
       if (s.end < now || s.start.getTime() > end) continue;
-      const score = (sigs.includes(m.lord) ? 1 : 0) + (sigs.includes(s.lord) ? 1.2 : 0);
-      if (score >= 1.2 || (score >= 1 && sigs.indexOf(m.lord) < 2)) out.push({ maha: m.lord, antar: s.lord, start: s.start < now ? now : s.start, end: s.end, score });
+      const score = periodScore(k, sigs, m.lord, s.lord);
+      if (score) out.push({ maha: m.lord, antar: s.lord, start: s.start < now ? now : s.start, end: s.end, score });
     }
   }
   return out.sort((x, y) => y.score - x.score || x.start - y.start).slice(0, limit).sort((x, y) => x.start - y.start);
@@ -191,7 +204,7 @@ function weakRemedies(a, planets) {
   return [...new Set(planets)].filter((p) => a.strength[p] && a.strength[p].score < 55).map((p) => {
     const r = remedyOf(p);
     const gem = ['Benefic', 'Yogakaraka'].includes(a.fn[p].nature);
-    return L(`Strengthen ${p}: ${r.beej} (${r.count.toLocaleString()} japa), ${r.daan.toLowerCase()}${gem ? `; ${r.gem.split(':')[0]} may suit after consultation` : ''}.`,
+    return L(`Strengthen ${p}: ${r.beej} (${r.count.toLocaleString()} japa), ${r.daan[0].toLowerCase() + r.daan.slice(1)}${gem ? `; ${r.gem.split(':')[0]} may suit after consultation` : ''}.`,
       `${pn(p)} को मज़बूत करें: ${r.beej} (${r.count.toLocaleString('hi-IN')} जप), ${r.daan}${gem ? `; सलाह के बाद ${r.gem.split(':')[0]} उपयुक्त हो सकता है` : ''}।`);
   });
 }
@@ -252,7 +265,7 @@ function significators(k, houses, karakas) {
   return [...new Set([...s, ...karakas])];
 }
 
-export function lifeAreas(k, a, now = new Date()) {
+export function lifeAreas(k, a, now = new Date(), status = {}) {
   const P = k.planets, S = a.strength;
   const gender = (k.input.gender || '').toLowerCase();
   const age = (now - k.input.birthUtc) / YEAR;
@@ -364,11 +377,20 @@ export function lifeAreas(k, a, now = new Date()) {
     const shaaps = curses(k).filter((c) => c.progeny);
     if (shaaps.length) delays.push(L(`Classical shaap indications affecting progeny: ${list(shaaps.map((s) => s.name))}.`, `संतान को प्रभावित करने वाले शास्त्रीय शाप संकेत: ${list(shaaps.map((s) => s.name))}।`));
     const score = scoreArea(a, [5, 9], ['Jupiter'], -delays.length * 2);
+    // Second child: the 7th house, which is the 3rd (younger sibling) counted from the 5th.
+    const n7 = afflictionNotes(k, a, 7), l7 = lordOf(k, 7), o7 = influencers(k, hs(7)).occ;
+    const v7 = verdict(scoreArea(a, [7], ['Jupiter']));
+    const second = {
+      title: L('Second child (7th house)', 'दूसरी संतान (सातवाँ भाव)'),
+      text: L(`Method: the 5th house shows the first child, and the 7th, the 3rd house counted from the 5th, shows the second. Your 7th house is ${SIGNS[hs(7)]}; its lord ${l7} is ${lc(S[l7].label)} in the ${ord(P[l7].house)} house${o7.length ? `, and ${list(o7)} ${o7.length > 1 ? 'sit' : 'sits'} in the 7th` : ''}. Overall: ${v7.toLowerCase()}.`,
+        `विधि: पाँचवाँ भाव पहली संतान दिखाता है, और सातवाँ भाव, जो पाँचवें से तीसरा है, दूसरी संतान। आपका सातवाँ भाव ${sn(hs(7))} है; उसके स्वामी ${pn(l7)} ${house(P[l7].house)} में ${lc(S[l7].label)} हैं${o7.length ? `, और सातवें में ${plist(o7)} बैठे हैं` : ''}। कुल मिलाकर: ${tv(v7)}।`),
+      plus: n7.plus, minus: n7.minus,
+    };
     areas.push({
       id: 'children', houses: [5], karakas: ['Jupiter'], icon: '👶', title: L('Children & progeny', 'संतान'), score, verdict: verdict(score),
       summary: L(`The 5th house (${SIGNS[hs(5)]}) and its lord ${l5} show children; Jupiter is the natural significator. The Saptamsa (D7) Lagna is ${SIGNS[k.lagna.vargas.D7]} with Jupiter in ${SIGNS[P.Jupiter.vargas.D7]}.`,
         `पाँचवाँ भाव (${sn(hs(5))}) और उसके स्वामी ${pn(l5)} संतान दिखाते हैं; गुरु स्वाभाविक कारक हैं। सप्तांश (D7) में लग्न ${sn(k.lagna.vargas.D7)} है और गुरु ${sn(P.Jupiter.vargas.D7)} में हैं।`),
-      plus: n5.plus, minus: n5.minus, delays,
+      plus: n5.plus, minus: n5.minus, delays, second,
       sigs: significators(k, [5], ['Jupiter', lordOf(k, 9), SIGN_LORD[k.lagna.vargas.D7]]), timing: timingWindows(k, significators(k, [5], ['Jupiter', lordOf(k, 9), SIGN_LORD[k.lagna.vargas.D7]]), new Date(Math.max(now.getTime(), k.input.birthUtc.getTime() + 22 * YEAR)), 20),
       remedies: [...weakRemedies(a, [l5, 'Jupiter']), L('Santan Gopal mantra (Om Devaki Sut Govind...) daily; fast on 16 Thursdays in a row; serve children and donate to schools.', 'प्रतिदिन संतान गोपाल मंत्र (ॐ देवकीसुत गोविंद...); लगातार 16 गुरुवार का व्रत; बच्चों की सेवा और विद्यालयों में दान।'), ...(shaaps.map((s) => s.remedy))],
     });
@@ -481,14 +503,35 @@ export function lifeAreas(k, a, now = new Date()) {
     const fnotes = afflictionNotes(k, a, 9), mnotes = afflictionNotes(k, a, 4);
     const F = L('Father: ', 'पिता: '), Mo = L('Mother: ', 'माता: ');
     const vshort = (v) => L(v.split(',')[0].toLowerCase(), tv(v));
+    // A parent who has passed away is not scored or predicted for: the house is read as their blessing.
+    const noF = !!(status.fatherPassed && status.fatherPassed.has), noM = !!(status.motherPassed && status.motherPassed.has);
+    const living = [...(noF ? [] : [father]), ...(noM ? [] : [mother])];
+    const legacy = [
+      noF ? L('Your father is remembered with respect. The 9th house is read here as his blessing, values and legacy, not as a prediction about him.', 'आपके पिता को सादर स्मरण। नौवाँ भाव यहाँ उनके आशीर्वाद, संस्कार और विरासत के रूप में पढ़ा गया है, उनके बारे में भविष्यवाणी के रूप में नहीं।') : '',
+      noM ? L('Your mother is remembered with respect. The 4th house is read here as her blessing, values and the home she gave you, not as a prediction about her.', 'आपकी माता को सादर स्मरण। चौथा भाव यहाँ उनके आशीर्वाद, संस्कार और उनके दिए घर के रूप में पढ़ा गया है, उनके बारे में भविष्यवाणी के रूप में नहीं।') : '',
+    ].filter(Boolean);
+    const shraddh = (who) => L(`In memory of your ${who}: tarpan and shraddh on the tithi of passing and in Pitru Paksha, and food for the needy in ${who === 'father' ? 'his' : 'her'} name.`, `${who === 'father' ? 'पिता' : 'माता'} की स्मृति में: पुण्यतिथि और पितृ पक्ष में तर्पण व श्राद्ध, और उनके नाम से ज़रूरतमंदों को भोजन।`);
     areas.push({
-      id: 'parents', houses: [9, 4], karakas: ['Sun', 'Moon'], icon: '👪', title: L('Father & mother', 'पिता और माता'), score: Math.round((father + mother) / 2),
-      verdict: L(`Father ${vshort(verdict(father))}, mother ${vshort(verdict(mother))}`, `पिता: ${vshort(verdict(father))}, माता: ${vshort(verdict(mother))}`),
-      summary: L(`Father is seen from the 9th house and the Sun (${lc(S.Sun.label)}); mother from the 4th house and the Moon (${lc(S.Moon.label)}).`, `पिता नौवें भाव और सूर्य (${tv(S.Sun.label)}) से, माता चौथे भाव और चंद्र (${tv(S.Moon.label)}) से देखे जाते हैं।`),
-      plus: [...fnotes.plus.map(tag(F)), ...mnotes.plus.map(tag(Mo))],
-      minus: [...fnotes.minus.map(tag(F)), ...mnotes.minus.map(tag(Mo))],
+      id: 'parents', houses: [9, 4], karakas: ['Sun', 'Moon'], icon: '👪', title: L('Father & mother', 'पिता और माता'),
+      score: living.length ? Math.round(avg(living)) : null, legacy,
+      verdict: !living.length ? L('Their blessings', 'उनका आशीर्वाद')
+        : noF ? L(`Mother: ${vshort(verdict(mother))}`, `माता: ${vshort(verdict(mother))}`)
+        : noM ? L(`Father: ${vshort(verdict(father))}`, `पिता: ${vshort(verdict(father))}`)
+        : L(`Father ${vshort(verdict(father))}, mother ${vshort(verdict(mother))}`, `पिता: ${vshort(verdict(father))}, माता: ${vshort(verdict(mother))}`),
+      summary: [
+        ...legacy,
+        noF && noM ? '' : noF ? L(`Mother is seen from the 4th house and the Moon (${lc(S.Moon.label)}).`, `माता चौथे भाव और चंद्र (${tv(S.Moon.label)}) से देखी जाती हैं।`)
+          : noM ? L(`Father is seen from the 9th house and the Sun (${lc(S.Sun.label)}).`, `पिता नौवें भाव और सूर्य (${tv(S.Sun.label)}) से देखे जाते हैं।`)
+          : L(`Father is seen from the 9th house and the Sun (${lc(S.Sun.label)}); mother from the 4th house and the Moon (${lc(S.Moon.label)}).`, `पिता नौवें भाव और सूर्य (${tv(S.Sun.label)}) से, माता चौथे भाव और चंद्र (${tv(S.Moon.label)}) से देखे जाते हैं।`),
+      ].filter(Boolean).join(' '),
+      plus: [...(noF ? [] : fnotes.plus.map(tag(F))), ...(noM ? [] : mnotes.plus.map(tag(Mo)))],
+      minus: [...(noF ? [] : fnotes.minus.map(tag(F))), ...(noM ? [] : mnotes.minus.map(tag(Mo)))],
       delays: [], timing: [],
-      remedies: [...weakRemedies(a, ['Sun', 'Moon']), L('Touch the feet of your parents daily; Surya Arghya for father\'s wellbeing, Shiva abhishek with milk for mother\'s.', 'प्रतिदिन माता-पिता के चरण छुएँ; पिता के कल्याण के लिए सूर्य अर्घ्य, माता के लिए दूध से शिव अभिषेक।')],
+      remedies: [...weakRemedies(a, [...(noF ? [] : ['Sun']), ...(noM ? [] : ['Moon'])]),
+        ...(noF ? [shraddh('father')] : []), ...(noM ? [shraddh('mother')] : []),
+        ...(!noF && !noM ? [L('Touch the feet of your parents daily; Surya Arghya for father\'s wellbeing, Shiva abhishek with milk for mother\'s.', 'प्रतिदिन माता-पिता के चरण छुएँ; पिता के कल्याण के लिए सूर्य अर्घ्य, माता के लिए दूध से शिव अभिषेक।')]
+          : noF && !noM ? [L('Seek your mother\'s blessing daily; Shiva abhishek with milk for her wellbeing.', 'प्रतिदिन माता का आशीर्वाद लें; उनके कल्याण के लिए दूध से शिव अभिषेक।')]
+          : noM && !noF ? [L('Seek your father\'s blessing daily; Surya Arghya for his wellbeing.', 'प्रतिदिन पिता का आशीर्वाद लें; उनके कल्याण के लिए सूर्य अर्घ्य।')] : [])],
     });
   }
 
@@ -507,17 +550,40 @@ export function lifeAreas(k, a, now = new Date()) {
       summary: L(`Moksha is read from the 12th, 9th, 5th and 8th houses, Ketu and Jupiter. Your Atmakaraka is ${ak}, whose lesson is described in the past-life section.`, `मोक्ष बारहवें, नौवें, पाँचवें और आठवें भाव, केतु और गुरु से देखा जाता है। आपके आत्मकारक ${pn(ak)} हैं, जिनका सबक पूर्वजन्म वाले भाग में बताया गया है।`),
       plus: ind, minus: [], delays: [],
       sigs: ['Ketu', 'Jupiter', l12Of(k), lordOf(k, 9)], timing: timingWindows(k, ['Ketu', 'Jupiter', l12Of(k), lordOf(k, 9)], now, 20, 3),
-      remedies: [L(`Daily japa of your Ishta mantra; worship of ${remedyOf(ak)?.deity || 'your chosen deity'} (deity of the Atmakaraka); pilgrimage during Ketu or Jupiter periods.`, `प्रतिदिन अपने इष्ट मंत्र का जप; ${remedyOf(ak)?.deity || 'अपने इष्ट देव'} (आत्मकारक के देवता) की पूजा; केतु या गुरु की दशा में तीर्थयात्रा।`)],
+      ishta: a.lucky.ishta,
+      remedies: [L(`Worship your Ishta Dev, ${a.lucky.ishta.deity} (deity of your 5th lord ${a.lucky.ishta.planet}): ${a.lucky.ishta.beej}, 108 times daily.`, `अपने इष्ट देव ${a.lucky.ishta.deity} (पंचमेश ${pn(a.lucky.ishta.planet)} के देवता) की पूजा: ${a.lucky.ishta.beej}, प्रतिदिन 108 बार।`),
+        L(`For the soul's lesson, also honour ${remedyOf(ak).deity} (deity of your Atmakaraka ${ak}); pilgrimage during Ketu or Jupiter periods.`, `आत्मा के सबक के लिए ${remedyOf(ak).deity} (आत्मकारक ${pn(ak)} के देवता) का भी स्मरण; केतु या गुरु की दशा में तीर्थयात्रा।`)],
     });
   }
   return areas;
 }
 const l12Of = (k) => lordOf(k, 12);
 
+// Ancestral property and inheritance, used by the Ask tab: the 8th house (inheritance), the 2nd
+// (family wealth) and Mars (land).
+export function inheritanceArea(k, a, now = new Date()) {
+  const n8 = afflictionNotes(k, a, 8), n2 = afflictionNotes(k, a, 2);
+  const score = scoreArea(a, [8, 2], ['Mars']);
+  const l8 = lordOf(k, 8), l2 = lordOf(k, 2);
+  const sigs = significators(k, [8, 2], ['Mars']);
+  const seen = new Set();
+  const uniq = (xs) => xs.filter((x) => !seen.has(x.t) && seen.add(x.t));
+  return {
+    id: 'inheritance', houses: [8, 2], karakas: ['Mars'], title: L('Ancestral property', 'पैतृक संपत्ति'), score, verdict: verdict(score),
+    summary: L(`Ancestral property is read from the 8th house (inheritance; lord ${l8}, ${lc(a.strength[l8].label)}), the 2nd (family wealth; lord ${l2}, ${lc(a.strength[l2].label)}) and Mars, the planet of land.`,
+      `पैतृक संपत्ति आठवें भाव (विरासत; स्वामी ${pn(l8)}, ${lc(a.strength[l8].label)}), दूसरे भाव (परिवार का धन; स्वामी ${pn(l2)}, ${lc(a.strength[l2].label)}) और भूमि के कारक मंगल से देखी जाती है।`),
+    plus: uniq([...n8.plus, ...n2.plus]), minus: uniq([...n8.minus, ...n2.minus]),
+    delays: aspectedSigns('Saturn', k.planets.Saturn.sign).includes((k.lagna.sign + 7) % 12) || k.planets.Saturn.house === 8
+      ? [L('Saturn influences the 8th house: inheritance matters usually settle slowly, so patience helps.', 'शनि का आठवें भाव पर प्रभाव: विरासत के विषय प्रायः धीरे सुलझते हैं, इसलिए धैर्य काम आता है।')] : [],
+    sigs, timing: timingWindows(k, sigs, now, 20),
+    remedies: [L('Keep every agreement about family property in writing and check the land records; no chart can guarantee a settlement.', 'पारिवारिक संपत्ति की हर बात लिखित रखें और ज़मीन के काग़ज़ जाँचें; कोई भी कुंडली निपटारे की गारंटी नहीं दे सकती।'), ...weakRemedies(a, [l8, 'Mars'])],
+  };
+}
+
 // ---------------------------------------------------------------- Key insights
 export function keyInsights(k, a, areas, rel) {
   const out = [];
-  const best = areas.slice().filter((x) => x.id !== 'foreign' && x.id !== 'spiritual').sort((x, y) => y.score - x.score);
+  const best = areas.slice().filter((x) => x.id !== 'foreign' && x.id !== 'spiritual' && x.score != null).sort((x, y) => y.score - x.score);
   const top = best[0], low = best[best.length - 1];
   out.push(L(`Strongest life area: <b>${top.title}</b> (${top.score}/100). Area needing most care: <b>${low.title}</b> (${low.score}/100).`, `सबसे मज़बूत जीवन-क्षेत्र: <b>${top.title}</b> (${top.score}/100)। सबसे अधिक ध्यान चाहने वाला क्षेत्र: <b>${low.title}</b> (${low.score}/100)।`));
   const yk = a.lucky.yogakaraka;
@@ -536,10 +602,11 @@ export function keyInsights(k, a, areas, rel) {
   return out;
 }
 
-export function deepReading(k, a, now = new Date()) {
+// status: what the person told us, e.g. { fatherPassed: { has: true } }.
+export function deepReading(k, a, now = new Date(), status = {}) {
   const king = kingAnalysis(k, a);
   const rel = relationships(k);
   const shaap = curses(k);
-  const areas = lifeAreas(k, a, now);
+  const areas = lifeAreas(k, a, now, status);
   return { king, rel, shaap, areas, insights: keyInsights(k, a, areas, rel) };
 }

@@ -14,12 +14,14 @@ const { buildKundli, currentDasha } = await import('../js/kundli.js');
 const { fullAnalysis } = await import('../js/analysis.js');
 const { deepReading } = await import('../js/reading.js');
 const { localToUtc } = await import('../js/geo.js');
-const { SIGNS } = await import('../js/data.js');
+const { SIGNS, SIGN_LORD } = await import('../js/data.js');
 const { setLang } = await import('../js/i18n.js');
 const { doshaText, section } = await import('../js/explain.js');
 
 let passed = 0;
-const test = (name, fn) => { fn(); passed++; console.log('✓', name); };
+// Optional: `node tests/run.mjs "Ask|Gem"` runs only the tests whose name matches.
+const only = process.argv[2] ? new RegExp(process.argv[2], 'i') : null;
+const test = (name, fn) => { if (only && !only.test(name)) return; fn(); passed++; console.log('✓', name); };
 const dmsToDeg = (d, m, s) => d + m / 60 + s / 3600;
 
 test('Lahiri ayanamsa matches published tables (Jagannatha Hora, 1 Jan 00:00 UT)', () => {
@@ -382,7 +384,7 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
     // Past-aware: a 42-year-old is told a first child has most likely already happened, with a past window in the usual age range;
     // saying "yes" replaces that with the next stage, and a year is checked against the chart.
     {
-      const { utc, offsetMinutes } = localToUtc({ year: 1984, month: 9, day: 16, hour: 6, minute: 0, second: 0 }, 'Asia/Kolkata');
+      const { utc, offsetMinutes } = localToUtc({ year: 1984, month: 3, day: 10, hour: 6, minute: 0, second: 0 }, 'Asia/Kolkata');
       const k = buildKundli({ name: 'T', birthUtc: utc, lat: 28.61, lon: 77.21, tz: 'Asia/Kolkata', offsetMinutes }); k.input.gender = 'male';
       const a = fullAnalysis(k, NOW); const d = deepReading(k, a);
       const r = answer(k, a, d, 'children', NOW);
@@ -420,6 +422,91 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
       } finally { setLang('en'); }
     }
     assert.equal(problems.length, 0, problems.slice(0, 10).join('\n'));
+  });
+}
+
+// ---------------------------------------------------------------- Distance, places, Summary facts
+{
+  const { orbOf } = await import('../js/analysis.js');
+  const { guessZone } = await import('../js/geo.js');
+  const { actsFor, lordWeight, periodScore } = await import('../js/reading.js');
+  const { answer, matchQuestion, chartFacts, pratyantarWindows } = await import('../js/ask.js');
+
+  test('Fallback time zone: north Bihar and east UP are India, Nepal towns are Nepal', () => {
+    const india = { Motihari: [26.65, 84.92], Lucknow: [26.85, 80.95], Gorakhpur: [26.76, 83.37], Muzaffarpur: [26.12, 85.39], Darbhanga: [26.15, 85.9], Raxaul: [26.98, 84.85], Jaynagar: [26.59, 86.14], Jogbani: [26.4, 87.26], Pithoragarh: [29.58, 80.22], Siliguri: [26.73, 88.4], Bettiah: [26.8, 84.5], Bahraich: [27.57, 81.6] };
+    const nepal = { Kathmandu: [27.72, 85.32], Birgunj: [27.01, 84.88], Janakpur: [26.73, 85.93], Biratnagar: [26.46, 87.28], Nepalgunj: [28.05, 81.62], Pokhara: [28.21, 83.99], Dhangadhi: [28.7, 80.6] };
+    for (const [n, p] of Object.entries(india)) assert.equal(guessZone(...p), 'Asia/Kolkata', n);
+    for (const [n, p] of Object.entries(nepal)) assert.equal(guessZone(...p), 'Asia/Kathmandu', n);
+  });
+
+  test('Conjunction doshas follow the distance; Pitra Dosha is milder when the 9th lord guards its own house', () => {
+    const want = (o) => (o <= 5 ? 'High' : o <= 15 ? 'Medium' : 'Low');
+    let seen = 0;
+    for (const { f, k, a } of readAll()) {
+      const P = k.planets, D = Object.fromEntries(a.doshas.filter((x) => x.present).map((x) => [x.key, x]));
+      if (D.vish) { assert.equal(D.vish.severity, want(orbOf(k, 'Moon', 'Saturn')), f.name); seen++; }
+      if (D.shrapit) { assert.equal(D.shrapit.severity, want(orbOf(k, 'Saturn', 'Rahu')), f.name); seen++; }
+      if (D.angarak) { assert.equal(D.angarak.severity, want(orbOf(k, 'Mars', P.Mars.sign === P.Rahu.sign ? 'Rahu' : 'Ketu')), f.name); seen++; }
+      const ninth = (k.lagna.sign + 8) % 12, lord9 = SIGN_LORD[ninth];
+      if (D.pitra && P[lord9].sign === ninth) { assert.notEqual(D.pitra.severity, 'High', f.name); assert.match(D.pitra.detail, /own/, f.name); seen++; }
+    }
+    assert.ok(seen >= 6);
+  });
+
+  test('Rahu and Ketu act for their sign lord; pratyantar windows lie inside their antardasha', () => {
+    for (const { f, k } of readAll().slice(0, 10)) {
+      for (const n of ['Rahu', 'Ketu']) {
+        const lord = SIGN_LORD[k.planets[n].sign];
+        assert.equal(actsFor(k, [lord], n), lord, f.name);
+        assert.equal(lordWeight(k, [lord], n), 0.9); assert.equal(lordWeight(k, [n], n), 1);
+        assert.ok(periodScore(k, [lord], 'Moon' === lord ? 'Sun' : 'Moon', n) > 0);
+      }
+      for (const w of pratyantarWindows(k, ['Jupiter', 'Venus'], [], NOW)) {
+        assert.ok(w.end > NOW && w.start < new Date('2029-12-31'), f.name);
+        const m = k.dasha.maha.find((x) => x.start <= w.start && w.end <= new Date(+x.end + 1000));
+        assert.ok(m && m.lord === w.maha && m.sub.some((s) => s.lord === w.antar && +s.start <= +w.start + 1000 && +w.end <= +s.end + 1000), f.name);
+      }
+    }
+  });
+
+  test('Second child, Ishta Dev, ancestral property and parent status, in both languages', () => {
+    const latin = /[A-Za-z]{4,}/, clean = (x) => String(x).replace(/<[^>]+>/g, '').replace(/"[^"]*"/g, '');
+    for (const lang of ['en', 'hi']) {
+      setLang(lang);
+      try {
+        for (const f of fixtures.slice(0, 10)) { // enough Lagnas for every branch; keeps the run short
+          const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+          k.input.gender = 'female';
+          const a = fullAnalysis(k, NOW), get = (st) => deepReading(k, a, NOW, st);
+          const d = get({}), one = get({ fatherPassed: { has: true } }), both = get({ fatherPassed: { has: true }, motherPassed: { has: true } });
+          const area = (x, id) => x.areas.find((ar) => ar.id === id);
+          assert.equal(a.lucky.ishta.planet, SIGN_LORD[(k.lagna.sign + 4) % 12], f.name);
+          const p1 = area(one, 'parents'), p2 = area(both, 'parents');
+          assert.equal(area(d, 'parents').legacy.length, 0); assert.equal(p1.legacy.length, 1); assert.equal(p2.legacy.length, 2);
+          assert.equal(p2.score, null); assert.equal(p2.plus.length + p2.minus.length, 0, 'no prediction for parents who have passed away');
+          assert.ok(![...p1.plus, ...p1.minus].some((x) => /^(Father|पिता)/.test(x.t)), f.name);
+          const inh = answer(k, a, d, 'inheritance', NOW), sec = area(d, 'children').second;
+          const texts = [sec.title, sec.text, ...[...sec.plus, ...sec.minus].map((x) => x.t), ...area(d, 'spiritual').remedies, a.lucky.ishta.deity, a.lucky.ishta.day,
+            ...[p1, p2].flatMap((x) => [x.verdict, x.summary, ...x.remedies]), ...both.insights, inh.title, inh.verdict, ...inh.blocks.flatMap((b) => [b.h, ...b.items]), ...a.doshas.map((x) => x.detail)];
+          for (const t of texts) {
+            assert.ok(!/undefined|NaN|null/.test(t), `${f.name}: ${t}`);
+            if (lang === 'hi') { assert.ok(!latin.test(clean(t)), `${f.name} untranslated: ${t}`); assert.ok(!/\d+(रे|वें|था|ठे) भाव/.test(t), t); }
+          }
+          // A parent's death is private: it never goes to the AI.
+          const facts = JSON.stringify(chartFacts(k, a, both, NOW, { fatherPassed: { has: true } }));
+          assert.ok(!/passed|remembered|legacy|स्मरण/i.test(facts), f.name);
+        }
+      } finally { setLang('en'); }
+    }
+    for (const [t, id] of [['पैतृक संपत्ति का पैसा कब मिलेगा', 'inheritance'], ['when will I get my ancestral property', 'inheritance'], ['पैसा कब आएगा', 'money_when']]) assert.equal(matchQuestion(t), id, t);
+  });
+
+  test('index.html gives every module and the css one shared version', () => {
+    const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+    const mods = fs.readdirSync(new URL('../js/', import.meta.url)).filter((x) => x.endsWith('.js') && x !== 'app.js');
+    assert.deepEqual(Object.keys(map).sort(), mods.map((x) => `./js/${x}`).sort());
+    assert.equal(new Set(html.match(/\?v=\w+/g)).size, 1);
   });
 }
 

@@ -268,6 +268,17 @@ export function houseReport(k, strength) {
 }
 
 // ---------------- Doshas
+// Doshas formed by two planets in one sign depend on how close the two are: within 5 degrees the
+// effect is full, up to 15 degrees it is medium, and beyond that it is only mild.
+export const orbOf = (k, p, q) => Math.abs(angDiff(k.planets[p].lon, k.planets[q].lon));
+const orbSeverity = (orb) => (orb <= 5 ? 'High' : orb <= 15 ? 'Medium' : 'Low');
+const orbText = (orb) => {
+  const n = Math.max(1, Math.round(orb));
+  const en = `The two are about ${n}° apart, `, hi = `दोनों के बीच लगभग ${n}° की दूरी है, `;
+  return ' ' + (orb <= 5 ? L(en + 'which is very close, so the effect is full.', hi + 'जो बहुत कम है, इसलिए असर पूरा है।')
+    : orb <= 15 ? L(en + 'so the effect is medium.', hi + 'इसलिए असर मध्यम है।')
+    : L(en + 'which is wide, so the effect is only mild.', hi + 'जो काफ़ी अधिक है, इसलिए असर केवल हल्का है।'));
+};
 // Each dosha carries a stable English `key` (used for explanations) and a localised `name`.
 export function doshas(k, strength, now = new Date()) {
   const out = [];
@@ -338,10 +349,12 @@ export function doshas(k, strength, now = new Date()) {
   if (DUSTHANA.includes(P[lord9].house) && afflictors.some((x) => P[x].sign === P[lord9].sign)) pitra.push(L(`9th lord ${lord9} is in house ${P[lord9].house} with a malefic`, `नवमेश ${pn(lord9)} ${house(P[lord9].house)} में पाप ग्रह के साथ है`));
   if (afflictors.filter((x) => aspectsOn(k, P.Sun.sign).includes(x)).length >= 2) pitra.push(L('Sun is aspected by two of Saturn/Rahu/Ketu', 'सूर्य पर शनि/राहु/केतु में से दो की दृष्टि है'));
   if (P.Sun.house === 9 && (P.Saturn.sign === ninth || aspectsOn(k, ninth).includes('Saturn'))) pitra.push(L('Sun in 9th influenced by Saturn', 'नौवें भाव में सूर्य पर शनि का प्रभाव'));
+  // The 9th lord sitting in its own 9th house protects it, so the dosha is one step milder.
+  const ninthGuard = P[lord9].sign === ninth;
   out.push(pitra.length ? {
-    key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: true, severity: pitra.length >= 2 ? 'High' : 'Medium',
+    key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: true, severity: ninthGuard ? (pitra.length >= 2 ? 'Medium' : 'Low') : pitra.length >= 2 ? 'High' : 'Medium',
     detail: L(`Indicates unresolved ancestral karma (Pitru rina): ${pitra.join('; ')}. It can show as obstacles in progeny, family harmony, career growth or blessings that come late despite effort.`,
-      `पूर्वजों के अधूरे कर्म (पितृ ऋण) का संकेत: ${pitra.join('; ')}। यह संतान, पारिवारिक सौहार्द, करियर की उन्नति में बाधा या मेहनत के बावजूद देर से मिलने वाले फल के रूप में दिख सकता है।`),
+      `पूर्वजों के अधूरे कर्म (पितृ ऋण) का संकेत: ${pitra.join('; ')}। यह संतान, पारिवारिक सौहार्द, करियर की उन्नति में बाधा या मेहनत के बावजूद देर से मिलने वाले फल के रूप में दिख सकता है।`) + (ninthGuard ? L(` But the 9th lord ${lord9} sits in its own 9th house and protects it, so the effect is milder.`, ` पर नवमेश ${pn(lord9)} अपने ही नौवें भाव में बैठकर उसकी रक्षा करते हैं, इसलिए असर हल्का है।`) : ''),
     remedies: L(['Perform Shraddh and Tarpan for ancestors every year during Pitru Paksha', 'Narayan Bali / Tripindi Shraddh at Gaya, Trimbakeshwar or Haridwar', 'Feed crows, cows and dogs, and offer food to Brahmins on Amavasya', 'Offer water to a Peepal tree on Saturdays and light a lamp', 'Recite Pitra Gayatri or Pitru Stotra; respect and serve elders of the family'],
       ['हर वर्ष पितृ पक्ष में पूर्वजों का श्राद्ध और तर्पण करें', 'गया, त्र्यंबकेश्वर या हरिद्वार में नारायण बलि / त्रिपिंडी श्राद्ध', 'अमावस्या पर कौओं, गायों और कुत्तों को भोजन दें और ब्राह्मण भोजन कराएँ', 'शनिवार को पीपल को जल चढ़ाएँ और दीपक जलाएँ', 'पितृ गायत्री या पितृ स्तोत्र पढ़ें; परिवार के बड़ों का सम्मान और सेवा करें']),
   } : { key: 'pitra', name: L('Pitra Dosha', 'पितृ दोष'), present: false, detail: L('Sun and the 9th house are free from Rahu, Ketu and Saturn affliction.', 'सूर्य और नौवाँ भाव राहु, केतु और शनि के प्रभाव से मुक्त हैं।') });
@@ -349,10 +362,11 @@ export function doshas(k, strength, now = new Date()) {
   // Grahan dosha
   const grahan = [];
   for (const lum of ['Sun', 'Moon']) for (const n of ['Rahu', 'Ketu']) if (P[lum].sign === P[n].sign) grahan.push(L(`${lum} with ${n}`, `${pn(lum)} के साथ ${pn(n)}`));
+  const grahanOrb = Math.min(...['Sun', 'Moon'].flatMap((l) => ['Rahu', 'Ketu'].filter((n) => P[l].sign === P[n].sign).map((n) => orbOf(k, l, n))));
   if (grahan.length) out.push({
-    key: 'grahan', name: L('Grahan Dosha', 'ग्रहण दोष'), present: true, severity: 'Medium',
+    key: 'grahan', name: L('Grahan Dosha', 'ग्रहण दोष'), present: true, severity: orbSeverity(grahanOrb),
     detail: L(`${grahan.join(', ')}. The eclipsing node clouds the luminary: confidence and father matters (Sun) or peace of mind and mother (Moon) need care.`,
-      `${grahan.join(', ')}। ग्रहण लगाने वाला ग्रह प्रकाशमान ग्रह को ढक देता है: आत्मविश्वास और पिता (सूर्य) या मन की शांति और माता (चंद्र) का ध्यान रखना चाहिए।`),
+      `${grahan.join(', ')}। ग्रहण लगाने वाला ग्रह प्रकाशमान ग्रह को ढक देता है: आत्मविश्वास और पिता (सूर्य) या मन की शांति और माता (चंद्र) का ध्यान रखना चाहिए।`) + orbText(grahanOrb),
     remedies: L(['Surya Arghya daily (for Sun) / Shiva abhishek on Mondays (for Moon)', 'Chant the luminary\'s beej mantra and Maha Mrityunjaya mantra', 'Donate during solar and lunar eclipses'],
       ['प्रतिदिन सूर्य अर्घ्य (सूर्य के लिए) / सोमवार को शिव अभिषेक (चंद्र के लिए)', 'संबंधित ग्रह का बीज मंत्र और महामृत्युंजय मंत्र', 'सूर्य और चंद्र ग्रहण के समय दान करें']),
   });
@@ -361,31 +375,32 @@ export function doshas(k, strength, now = new Date()) {
   if (P.Jupiter.sign === P.Rahu.sign || P.Jupiter.sign === P.Ketu.sign) {
     const n = P.Jupiter.sign === P.Rahu.sign ? 'Rahu' : 'Ketu';
     out.push({
-      key: 'guruchandal', name: L('Guru Chandal Dosha', 'गुरु चांडाल दोष'), present: true, severity: strength.Jupiter.score >= 60 ? 'Low' : 'Medium',
-      detail: L(`Jupiter is with ${n}. Judgement, ethics or relationship with teachers can be tested; may bring unorthodox beliefs.`, `गुरु ${pn(n)} के साथ हैं। निर्णय-क्षमता, नैतिकता या गुरुओं से संबंध की परीक्षा हो सकती है; अपरंपरागत मान्यताएँ आ सकती हैं।`),
+      key: 'guruchandal', name: L('Guru Chandal Dosha', 'गुरु चांडाल दोष'), present: true, severity: strength.Jupiter.score >= 60 ? 'Low' : orbSeverity(orbOf(k, 'Jupiter', n)),
+      detail: L(`Jupiter is with ${n}. Judgement, ethics or relationship with teachers can be tested; may bring unorthodox beliefs.`, `गुरु ${pn(n)} के साथ हैं। निर्णय-क्षमता, नैतिकता या गुरुओं से संबंध की परीक्षा हो सकती है; अपरंपरागत मान्यताएँ आ सकती हैं।`) + (strength.Jupiter.score >= 60 ? L(' Jupiter is strong here, so it handles this well and the effect is mild.', ' गुरु यहाँ बलवान हैं, इसलिए वे इसे संभाल लेते हैं और असर हल्का है।') : orbText(orbOf(k, 'Jupiter', n))),
       remedies: L(['Respect gurus and elders', 'Guru beej mantra on Thursdays', 'Donate yellow items and books on Thursdays'], ['गुरुओं और बड़ों का सम्मान करें', 'गुरुवार को गुरु बीज मंत्र', 'गुरुवार को पीली वस्तुएँ और किताबें दान करें']),
     });
   }
 
   // Shrapit dosha
   if (P.Saturn.sign === P.Rahu.sign) out.push({
-    key: 'shrapit', name: L('Shrapit Dosha', 'श्रापित दोष'), present: true, severity: 'Medium',
+    key: 'shrapit', name: L('Shrapit Dosha', 'श्रापित दोष'), present: true, severity: orbSeverity(orbOf(k, 'Saturn', 'Rahu')),
     detail: L('Saturn is conjunct Rahu, said to indicate a curse carried over from past-life actions. It causes delays and repeated obstacles until karma is consciously worked off through service.',
-      'शनि राहु के साथ हैं, जिसे पिछले जन्म के कर्मों से आया शाप माना जाता है। जब तक सेवा द्वारा कर्म न काटे जाएँ, देरी और बार-बार बाधाएँ आती हैं।'),
+      'शनि राहु के साथ हैं, जिसे पिछले जन्म के कर्मों से आया शाप माना जाता है। जब तक सेवा द्वारा कर्म न काटे जाएँ, देरी और बार-बार बाधाएँ आती हैं।') + orbText(orbOf(k, 'Saturn', 'Rahu')),
     remedies: L(['Shrapit dosha nivaran puja', 'Serve the poor and labourers on Saturdays', 'Shani and Rahu mantras; Hanuman Chalisa'], ['श्रापित दोष निवारण पूजा', 'शनिवार को गरीबों और मज़दूरों की सेवा', 'शनि और राहु मंत्र; हनुमान चालीसा']),
   });
 
   // Angarak dosha
-  if (P.Mars.sign === P.Rahu.sign || P.Mars.sign === P.Ketu.sign) out.push({
-    key: 'angarak', name: L('Angarak Dosha', 'अंगारक दोष'), present: true, severity: 'Medium',
-    detail: L('Mars is with a node, which can produce anger, impulsiveness, accidents or disputes.', 'मंगल राहु या केतु के साथ है, जिससे क्रोध, जल्दबाज़ी, दुर्घटना या विवाद हो सकते हैं।'),
+  const marsNode = ['Rahu', 'Ketu'].find((n) => P[n].sign === P.Mars.sign);
+  if (marsNode) out.push({
+    key: 'angarak', name: L('Angarak Dosha', 'अंगारक दोष'), present: true, severity: orbSeverity(orbOf(k, 'Mars', marsNode)),
+    detail: L('Mars is with a node, which can produce anger, impulsiveness, accidents or disputes.', 'मंगल राहु या केतु के साथ है, जिससे क्रोध, जल्दबाज़ी, दुर्घटना या विवाद हो सकते हैं।') + orbText(orbOf(k, 'Mars', marsNode)),
     remedies: L(['Hanuman worship on Tuesdays', 'Mangal mantra', 'Practise patience; avoid risky driving and arguments'], ['मंगलवार को हनुमान पूजा', 'मंगल मंत्र', 'धैर्य रखें; जोखिम भरी ड्राइविंग और बहस से बचें']),
   });
 
   // Vish dosha
   if (P.Moon.sign === P.Saturn.sign) out.push({
-    key: 'vish', name: L('Vish Dosha (Moon-Saturn)', 'विष दोष (चंद्र-शनि)'), present: true, severity: 'Medium',
-    detail: L('Moon is conjunct Saturn, which can give a heavy, worried mind, low moods and emotional restraint, though also maturity.', 'चंद्रमा शनि के साथ है, जिससे मन भारी और चिंतित, उदासी और भावनाओं पर रोक हो सकती है, पर परिपक्वता भी आती है।'),
+    key: 'vish', name: L('Vish Dosha (Moon-Saturn)', 'विष दोष (चंद्र-शनि)'), present: true, severity: orbSeverity(orbOf(k, 'Moon', 'Saturn')),
+    detail: L('Moon is conjunct Saturn, which can give a heavy, worried mind, low moods and emotional restraint, though also maturity.', 'चंद्रमा शनि के साथ है, जिससे मन भारी और चिंतित, उदासी और भावनाओं पर रोक हो सकती है, पर परिपक्वता भी आती है।') + orbText(orbOf(k, 'Moon', 'Saturn')),
     remedies: L(['Shiva abhishek with milk on Mondays', 'Om Namah Shivaya japa', 'Serve your mother; donate milk and rice'], ['सोमवार को दूध से शिव अभिषेक', 'ॐ नमः शिवाय जप', 'माता की सेवा करें; दूध और चावल दान करें']),
   });
 
@@ -699,7 +714,10 @@ export function luckyFactors(k, fn) {
   const fifth = SIGN_LORD[(lg + 4) % 12], ninth = SIGN_LORD[(lg + 8) % 12];
   const r = remedyOf(lagnaLord);
   const yk = Object.keys(fn).find((p) => fn[p].yogakaraka);
+  const i = remedyOf(fifth);
   return {
+    // Ishta Dev by the 5th-house method: the deity of the planet that owns the 5th (devotion, past merit).
+    ishta: { planet: fifth, deity: i.deity, beej: i.beej, day: i.day },
     lagnaLord, fifth, ninth, yogakaraka: yk || null,
     gems: [...new Set([lagnaLord, fifth, ninth])].map((p) => `${remedyOf(p).gem.split(':')[0]} (${pn(p)})`),
     day: r.day, deity: r.deity,
