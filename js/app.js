@@ -1,20 +1,20 @@
 import { buildKundli, currentDasha, VARGAS } from './kundli.js';
-import { fullAnalysis, karaka, topics, phaseName, dignity } from './analysis.js?v=7';
-import { deepReading } from './reading.js?v=7';
+import { fullAnalysis, karaka, topics, phaseName, dignity, remedyOf } from './analysis.js';
+import { deepReading } from './reading.js';
 import { setNodeMode } from './astro.js';
 import { searchPlaces, localToUtc, fixedOffsetToUtc, formatOffset, guessZone } from './geo.js';
-import { northIndian, southIndian, chartItems } from './charts.js?v=5';
+import { northIndian, southIndian, chartItems } from './charts.js';
 import { SIGNS, RASHI, SIGN_LORD, PLANET_HINDI, HOUSE_NAMES, MAHADASHA_TEXT, VARA_LORD } from './data.js';
 import { MAHADASHA_TEXT_HI, NAK_DEITY_HI, YOGA_HI, KARANA_HI, GANA_HI, NADI_HI } from './data-hi.js';
 import { L, setLang, getLang, isHi, t, applyStatic, pn, sn, nk, ord, house, houseNom, list, tv, fmtDate } from './i18n.js';
-import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js?v=7';
+import { section, chartText, chartShort, vargaText, doshaText, yogaText, glossary, houseShort, houseWords, dashaShort, vargaHouse } from './explain.js';
 import { birthTimeCheck, areaSignals } from './confidence.js';
 import { ashtakavarga, AV_PLANETS, savLevel, bavLevel } from './ashtakavarga.js';
 import { gochar, GOCHAR_GOOD, sadeSatiCycles, saturnPhases } from './gochar.js';
-import { mahaMeaning, antarMeaning, pratyMeaning } from './dasha-read.js';
+import { mahaMeaning, antarMeaning, pratyMeaning, periodHouses } from './dasha-read.js';
 import { SB_PLANETS, SB_REQUIRED, sbLevel } from './shadbala.js';
-import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js?v=7';
-import { ASK_ENDPOINT } from './config.js?v=5';
+import { QUESTIONS, STATUS, answer, matchQuestion, chartFacts } from './ask.js';
+import { ASK_ENDPOINT } from './config.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,7 +102,7 @@ function compute(inp) {
   k.input.node = inp.node;
   k.input.warTime = warTime(inp);
   const a = fullAnalysis(k);
-  const d = deepReading(k, a);
+  const d = deepReading(k, a, new Date(), getStatus(k));
   current = { k, a, d, inp };
 }
 
@@ -236,11 +236,11 @@ function render() {
   current.check = birthTimeCheck(k);
   const av = ashtakavarga(k);
   const content = {
-    overview: overview(k, a, cd, d) + kingSec(d),
+    overview: overview(k, a, cd, d),
     charts: charts(k) + vargaSec(k) + avSec(k, av),
     life: lifeSec(d),
     health: healthSec(d),
-    planets: planetsTable(k, a) + sbSec(k, a) + effects(k, a) + relationSec(d) + housesSec(k, a),
+    planets: kingSec(d) + planetsTable(k, a) + sbSec(k, a) + effects(k, a) + relationSec(d) + housesSec(k, a),
     doshas: doshaSec(a, d),
     yogas: yogaSec(a) + karmaSec(a),
     dasha: dashaSec(k, a, cd) + gocharSec(k, av),
@@ -264,6 +264,11 @@ function render() {
     const sb = e.target.closest('[data-status-set]');
     if (sb) { const key = sb.closest('[data-status]').dataset.status, val = sb.dataset.statusSet; const prev = getStatus()[key] || {};
       setStatus(key, val === 'skip' ? null : { has: val === 'true', year: val === 'true' ? prev.year : undefined }); if (lastAsk) ask(lastAsk[0], lastAsk[1], true); return; }
+    const pb = e.target.closest('[data-parent-set]');
+    if (pb) {
+      setStatus(pb.closest('[data-parent]').dataset.parent, pb.dataset.parentSet === 'true' ? { has: true } : null);
+      compute(current.inp); render(); showTab('life', 'area-parents'); return;
+    }
     const q = e.target.closest('[data-ask]');
     if (q) { e.preventDefault(); ask(q.dataset.ask); return; }
     const g = e.target.closest('[data-goto]');
@@ -283,29 +288,109 @@ function render() {
   $('#varga-pick').onchange = (e) => { $('#varga-chart').innerHTML = chartSvg(k, e.target.value, e.target.value); $('#varga-explain').innerHTML = vargaText(e.target.value) + chartReading(k, e.target.value); };
 }
 
+// ---------------- Summary: one plain screen, in the order a reader needs it. Everything here is
+// picked from the same factors the other tabs show; details follow in collapsible parts.
+const pillTone = { good: '🟢', neutral: '🟡', bad: '🔴' };
+// One thing to avoid, by the planet that needs the most care.
+const AVOID = {
+  Sun: ['Do not let ego or anger spoil relations with your father or seniors.', 'अहंकार या क्रोध से पिता या वरिष्ठों से संबंध न बिगाड़ें।'],
+  Moon: ['Do not take big decisions when upset or late at night.', 'मन परेशान हो या रात देर हो तो बड़े निर्णय न लें।'],
+  Mars: ['Do not act in anger; avoid rash driving.', 'क्रोध में कोई कदम न उठाएँ; तेज़ गाड़ी चलाने से बचें।'],
+  Mercury: ['Do not rely on spoken promises about money; keep them in writing.', 'पैसे की मौखिक बातों पर भरोसा न करें; लिखित रखें।'],
+  Jupiter: ['Do not ignore the advice of teachers and elders.', 'गुरुओं और बड़ों की सलाह की अनदेखी न करें।'],
+  Venus: ['Do not overspend on comfort and show.', 'सुख-सुविधा और दिखावे पर अधिक ख़र्च न करें।'],
+  Saturn: ['Do not put off duties or look for shortcuts.', 'ज़िम्मेदारियाँ न टालें और छोटा रास्ता न खोजें।'],
+  Rahu: ['Do not take risky shortcuts, speculate or overthink rumours.', 'जोखिम भरे छोटे रास्ते, सट्टा और अफ़वाहों से बचें।'],
+  Ketu: ['Do not leave work or relationships suddenly.', 'काम या रिश्ते अचानक न छोड़ें।'],
+};
+const CONJ_DOSHA = ['grahan', 'angarak', 'vish', 'shrapit', 'guruchandal'];
+
+const eclipsed = (k, p) => ['Rahu', 'Ketu'].some((n) => k.planets[n].sign === k.planets[p].sign);
+
+function summaryData(k, a, d) {
+  const child = a.ageYears < 12;
+  const lord = SIGN_LORD[k.lagna.sign], KP = k.planets[lord], ks = a.strength[lord];
+  // Now and next: the running Antardasha and the two after it.
+  const now = new Date(), all = k.dasha.maha.flatMap((m) => m.sub.map((s) => ({ m: m.lord, s: s.lord, start: s.start, end: s.end })));
+  const at = all.findIndex((x) => x.start <= now && now < x.end);
+  const periods = at < 0 ? [] : all.slice(at, at + 3).map((x) => ({ ...x, tone: antarMeaning(k, a, x.m, x.s).tone, houses: periodHouses(k, a, x.s).filter((h) => !child || ![7, 8, 10, 11].includes(h)) }));
+  // Strengths and care points come from the life areas (for a child: only health, studies and parents).
+  const pool = d.areas.filter((x) => (child ? ['health', 'education', 'parents'] : ['wealth', 'career', 'marriage', 'children', 'health', 'education', 'property', 'parents']).includes(x.id) && x.score != null);
+  const sorted = pool.slice().sort((x, y) => y.score - x.score);
+  const top = (xs) => { const f = xs.find((x) => x.kind === 'lord') || xs[0]; return f ? (f.t || f) : ''; };
+  const goods = sorted.filter((x) => x.score >= 56 && x.plus.length).slice(0, 3).map((x) => ({ id: x.id, title: x.title, why: top(x.plus) }));
+  const cares = [];
+  for (const x of a.doshas.filter((q) => q.present && q.severity === 'High').slice(0, 2)) cares.push({ dosha: true, title: x.name, why: x.key === 'grahan'
+    ? list([...(eclipsed(k, 'Sun') ? [L('confidence and father matters', 'आत्मविश्वास और पिता से जुड़ी बातें')] : []), ...(eclipsed(k, 'Moon') ? [L('peace of mind and mother', 'मन की शांति और माता')] : [])]) + L(' need care', ' पर ध्यान दें')
+    : L(x.detail.split('. ')[1] || x.detail, x.detail.split('। ')[1] || x.detail).replace(/[.।]$/, '') });
+  for (const x of sorted.slice().reverse()) if (cares.length < 3 && x.minus.length && !goods.some((g) => g.id === x.id) && x.score < 56) cares.push({ id: x.id, title: x.title, why: top(x.minus) });
+  const worst = P_ORDER.slice(0, 7).slice().sort((x, y) => a.strength[x].score - a.strength[y].score)[0];
+  // A tight conjunction dosha outranks the weakest planet for the "avoid" line.
+  const tight = a.doshas.find((x) => x.present && x.severity === 'High' && CONJ_DOSHA.includes(x.key));
+  const careP = tight ? { grahan: eclipsed(k, 'Moon') ? 'Moon' : 'Sun', angarak: 'Mars', vish: 'Moon', shrapit: 'Saturn', guruchandal: 'Jupiter' }[tight.key] : worst;
+  const wear = child ? [] : a.gems.stones.filter((s) => ['recommended', 'optional'].includes(s.verdict)).sort((x, y) => (y.main ? 1 : 0) - (x.main ? 1 : 0));
+  const careful = child ? [] : a.gems.stones.filter((s) => s.verdict === 'caution');
+  const avoid = child ? [] : P_ORDER.filter((p) => a.fn[p].nature === 'Malefic' && !a.gems.stones.some((s) => s.planet === p));
+  return { child, lord, KP, ks, periods, goods, cares, careP, wear, careful, avoid };
+}
+
+function summaryCards(k, a, d) {
+  const s = summaryData(k, a, d), c = current.check, ish = a.lucky.ishta;
+  const gem = (p) => esc(remedyOf(p).gem.split(':')[0]);
+  const yoga = a.yogas.find((y) => /Mahapurusha/.test(y.key) && y.detail.startsWith(pn(s.lord)));
+  const kingWord = { Strong: L('strong', 'बलवान'), Moderate: L('of average strength', 'मध्यम बल के'), Weak: L('weak, needs support', 'कमज़ोर, सहारे की ज़रूरत') }[s.ks.label];
+  const kingMeans = { Strong: L('A strong king absorbs setbacks and carries the weaker planets.', 'बलवान राजा झटके सह लेता है और कमज़ोर ग्रहों को भी संभालता है।'),
+    Moderate: L('The king manages ordinary trouble; steady effort and simple remedies help.', 'राजा सामान्य परेशानी संभाल लेता है; लगातार प्रयास और सरल उपाय मदद करते हैं।'),
+    Weak: L('Supporting this planet comes first, because it carries the whole chart.', 'पहले इसी ग्रह को सहारा दें, क्योंकि पूरी कुंडली इसी पर टिकी है।') }[s.ks.label];
+  const goto = (id) => `data-goto="${id === 'health' ? 'health' : 'life'}:area-${id}"`;
+  const warn = [];
+  if (c.lagna.status !== 'stable') {
+    const later = c.lagna.later.min <= c.lagna.earlier.min, e = later ? c.lagna.later : c.lagna.earlier;
+    warn.push(L(`Birth ${e.min} minutes ${later ? 'later' : 'earlier'} would make your Lagna ${SIGNS[e.to]}, and most of this page would change.`, `${e.min} मिनट ${later ? 'बाद' : 'पहले'} जन्म होने पर लग्न ${sn(e.to)} हो जाता और इस पन्ने का अधिकतर भाग बदल जाता।`));
+  }
+  if (c.navamsa.status === 'very') warn.push(L(`The Navamsa (marriage chart) changes with an error of only ${c.navamsa.min} minute${c.navamsa.min > 1 ? 's' : ''}.`, `नवांश (विवाह की कुंडली) केवल ${c.navamsa.min} मिनट की गलती से बदल जाता है।`));
+  const stoneRow = (label, xs) => (xs.length ? `<tr><th>${label}</th><td>${xs.join(', ')}</td></tr>` : '');
+  const allOptional = s.wear.length && s.wear.every((x) => x.verdict === 'optional');
+  return `
+    ${warn.length ? `<p class="sum-warn">🕰️ <b>${L('Confirm the birth time.', 'जन्म समय पक्का कर लें।')}</b> ${warn.join(' ')} <a href="#" data-goto="overview:sum-time">${L('Details', 'विवरण')}</a></p>` : ''}
+    <div class="sum">
+      <article class="s good"><h3>👑 ${L(`King of the chart: ${s.lord}, ${kingWord}`, `कुंडली के राजा: ${pn(s.lord)}, ${kingWord}`)}</h3>
+        <p>${L(`${s.lord} rules your Lagna and sits in the ${ord(s.KP.house)} house (${houseShort(s.KP.house)}) in ${SIGNS[s.KP.sign]}${s.ks.dignity === 'Neutral sign' ? '' : `, ${{ 'Own sign': 'its own sign', Moolatrikona: 'its own best sign', Exalted: 'its exaltation sign', Debilitated: 'its debilitation sign', 'Friendly sign': 'a friendly sign', 'Enemy sign': 'an enemy sign' }[s.ks.dignity]}`}.`, `${pn(s.lord)} आपके लग्न के स्वामी हैं और ${house(s.KP.house)} (${houseShort(s.KP.house)}) में ${sn(s.KP.sign)} राशि में बैठे हैं (${tv(s.ks.dignity)})।`)}${yoga ? ` ${L('This forms', 'इससे बनता है')} <b>${esc(yoga.name.replace(/ \(.*\)/, ''))}</b>${L('.', '।')}` : ''} ${kingMeans} <a href="#" data-goto="planets:sec-king">${L('More', 'और पढ़ें')}</a></p></article>
+      <article class="s"><h3>⏳ ${L('Running now and next', 'अभी और आगे')}</h3><table>
+        ${s.periods.map((x, i) => `<tr${i ? '' : ' class="now"'}><th>${L('until', '')} ${fmtDate(x.end)}${L('', ' तक')}</th><td>${pillTone[x.tone]} <b>${pn(x.m)}–${pn(x.s)}</b>: ${x.houses.length ? x.houses.map(houseShort).join('; ') : L('general growth', 'सामान्य विकास')}</td></tr>`).join('')}</table>
+        <p class="hint">${L('🟢 supportive · 🟡 mixed · 🔴 demanding.', '🟢 सहायक · 🟡 मिला-जुला · 🔴 मेहनत वाला।')} <a href="#" data-goto="dasha">${L('All periods', 'सभी अवधियाँ')}</a></p></article>
+      ${s.goods.length ? `<article class="s good"><h3>💪 ${L('Main strengths', 'मुख्य ताकतें')}</h3><ul>${s.goods.map((x) => `<li><a href="#" ${goto(x.id)}><b>${esc(x.title)}</b></a>: ${esc(x.why)}</li>`).join('')}</ul></article>` : ''}
+      ${s.cares.length ? `<article class="s care"><h3>⚠️ ${L('Take care of', 'इनका ध्यान रखें')}</h3><ul>${s.cares.map((x) => `<li><a href="#" ${x.dosha ? 'data-goto="doshas"' : goto(x.id)}><b>${esc(x.title)}</b></a>: ${esc(x.why)}</li>`).join('')}</ul></article>` : ''}
+      <article class="s"><h3>💎 ${L('Stones and Ishta Dev', 'रत्न और इष्ट देव')}</h3>${s.child ? `<p>${L('No gemstone for a child under 12.', '12 वर्ष से कम उम्र के बच्चे को रत्न न पहनाएँ।')}</p>` : ''}<table>
+        ${stoneRow(allOptional ? L('Can wear (optional, already strong)', 'पहन सकते हैं (वैकल्पिक, पहले से बलवान)') : L('Can wear', 'पहन सकते हैं'), s.wear.map((x) => `${gem(x.planet)}${!allOptional && x.verdict === 'optional' ? L(' (optional)', ' (वैकल्पिक)') : ''}`))}
+        ${stoneRow(L('Only after advice', 'सलाह के बाद ही'), s.careful.map((x) => gem(x.planet)))}
+        ${stoneRow(L('Do not wear', 'न पहनें'), s.avoid.map(gem))}
+        <tr><th>${L('Ishta Dev', 'इष्ट देव')}</th><td>${esc(ish.deity)} <small>(${L(`deity of ${['Sun', 'Moon'].includes(ish.planet) ? 'the ' : ''}${ish.planet}, lord of your 5th house, the house of devotion`, `भक्ति के पाँचवें भाव के स्वामी ${pn(ish.planet)} के देवता`)})</small></td></tr>
+      </table>${s.child ? '' : `<p class="hint"><a href="#" data-goto="remedies:sec-gems">${L('How to wear, and why', 'कैसे पहनें, और क्यों')}</a></p>`}</article>
+      <article class="s do"><h3>✅ ${L("Do and don't", 'क्या करें, क्या न करें')}</h3>
+        <p>🙏 ${L(`On ${ish.day}, worship ${esc(ish.deity)} with the mantra "${esc(ish.beej)}".`, `${esc(ish.day)} को ${esc(ish.deity)} की पूजा, मंत्र "${esc(ish.beej)}"।`)}${s.child ? L(' For a child, the parents can do this.', ' बच्चे के लिए यह माता-पिता करें।') : ''}</p>
+        ${s.child ? '' : `<p>❌ ${L(...AVOID[s.careP])}</p>`}</article>
+    </div>`;
+}
+
 function overview(k, a, cd, d) {
   const i = k.input;
   const Lg = k.lagna, M = k.planets.Moon, Sn = k.planets.Sun;
-  const present = a.doshas.filter((x) => x.present);
-  const weak = P_ORDER.filter((p) => a.strength[p].label === 'Weak');
-  const strong = P_ORDER.filter((p) => a.strength[p].label === 'Strong');
   const pc = k.panchang;
   const tithi = isHi() ? `${pc.paksha === 'Shukla' ? 'शुक्ल' : 'कृष्ण'} ${pc.tithiIndex % 15 === 14 ? (pc.paksha === 'Shukla' ? 'पूर्णिमा' : 'अमावस्या') : TITHI_HI[pc.tithiIndex % 15]}` : pc.tithi;
   const vara = isHi() ? VARA_HI[VARA_LORD.indexOf(pc.varaLord)] : pc.vara;
   const nak = k.janmaNakshatra;
-  const lord = SIGN_LORD[Lg.sign];
   return `<section id="sec-overview" class="card">
-    <h2><span class="ic">🪔</span>${esc(i.name)} · ${L('Janma Kundli', 'जन्म कुंडली')}</h2>
-    <div class="ov-top">
-      <figure class="ov-chart">${chartSvg(k, 'D1', L('Rashi D1', 'लग्न D1'))}</figure>
-      <div class="facts key">
-        <div><b>${L('Lagna (Ascendant)', 'लग्न')}</b>${L(`${SIGNS[Lg.sign]} / ${RASHI[Lg.sign]}`, sn(Lg.sign))} ${dms(Lg.deg)}</div>
-        <div><b>${L('Rashi (Moon sign)', 'राशि (चंद्र राशि)')}</b>${L(`${SIGNS[M.sign]} / ${RASHI[M.sign]}`, sn(M.sign))}</div>
-        <div><b>${L('Janma Nakshatra', 'जन्म नक्षत्र')}</b>${nk(nak.name)} ${L('pada', 'चरण')} ${nak.pada}</div>
-        <div><b>${L('Current dasha', 'वर्तमान दशा')}</b>${cd.map((x) => pn(x.lord)).join(' › ') || '—'}</div>
-      </div>
-    </div>
-    ${confidenceCard()}
+    <h2><span class="ic">🪔</span>${esc(i.name)} · ${L('Summary', 'सार')}</h2>
+    <p class="sum-line">${L('Lagna', 'लग्न')} <b>${sn(Lg.sign)}</b> · ${L('Moon sign', 'राशि')} <b>${sn(M.sign)}</b> · ${L('Nakshatra', 'नक्षत्र')} <b>${nk(nak.name)}</b> · ${L('Navamsa Lagna', 'नवांश लग्न')} <b>${sn(Lg.vargas.D9)}</b></p>
+    ${a.ageYears < 12 ? `<div class="explain child-note"><b>👶 ${L('This is a child\'s chart (under 12)', 'यह बच्चे की कुंडली है (12 वर्ष से कम)')}</b><p>${L('The birth chart itself never changes: it is fixed by the moment, date and place of birth. What tradition says is different: up to about age 12 (the Balarishta period) a child\'s health and fortune are shaped largely by the parents\' charts and karma, so detailed predictions about career, marriage or money become dependable from adolescence onward. Planets also give their full results only after their age of maturity (Jupiter 16, Sun 22, Moon 24, Venus 25, Mars 28, Mercury 32, Saturn 36, Rahu 42, Ketu 48). For now, read this report as the child\'s potential, and keep remedies gentle: daan and mantra done by the parents, no fasting.', 'जन्म कुंडली कभी नहीं बदलती: यह जन्म के क्षण, तिथि और स्थान से तय होती है। परंपरा जो कहती है वह अलग है: लगभग 12 वर्ष की आयु तक (बालारिष्ट काल) बच्चे का स्वास्थ्य और भाग्य काफ़ी हद तक माता-पिता की कुंडली और कर्म से प्रभावित रहता है, इसलिए करियर, विवाह या धन की विस्तृत भविष्यवाणी किशोरावस्था के बाद ही भरोसेमंद होती है। ग्रह भी अपनी परिपक्वता आयु के बाद ही पूरा फल देते हैं (गुरु 16, सूर्य 22, चंद्र 24, शुक्र 25, मंगल 28, बुध 32, शनि 36, राहु 42, केतु 48)। अभी इस रिपोर्ट को बच्चे की संभावनाओं के रूप में पढ़ें, और उपाय हल्के रखें: माता-पिता द्वारा दान और मंत्र, व्रत नहीं।')}</p></div>` : ''}
+    ${k.input.warTime ? `<p class="warn">${esc(k.input.warTime)}</p>` : ''}
+    ${summaryCards(k, a, d)}
+    <details class="more"><summary>${L('Your birth chart', 'आपकी जन्म कुंडली')}</summary><figure class="ov-chart">${chartSvg(k, 'D1', L('Rashi D1', 'लग्न D1'))}</figure></details>
+    <details class="more"><summary>${L('All life areas with scores (out of 100: 66+ excellent, 56+ good, 46+ average)', 'सभी जीवन-क्षेत्र अंकों के साथ (100 में से: 66+ उत्तम, 56+ अच्छा, 46+ औसत)')}</summary>
+    <div class="tiles">${d.areas.map((ar) => `<a href="#" class="tile" data-goto="${ar.id === 'health' ? 'health' : 'life'}:area-${ar.id}">${ar.score == null ? '' : gauge(ar.score)}<span>${ar.icon} ${esc(ar.title)}<small>${esc(tv(ar.verdict))}</small></span></a>`).join('')}</div>
+    </details>
+    <details class="more" id="sum-time"><summary>${L('Birth-time check', 'जन्म समय की जाँच')}</summary>${confidenceCard()}</details>
     <details class="more"><summary>${L('Birth details and panchang', 'जन्म विवरण और पंचांग')}</summary>
     <div class="facts">
       <div><b>${L('Born', 'जन्म')}</b>${esc(i.localTime)} (${formatOffset(i.offsetMinutes)})${i.tz ? ` · ${esc(i.tz)}` : ''}</div>
@@ -320,19 +405,6 @@ function overview(k, a, cd, d) {
       <div><b>${L('Yoga / Karana', 'योग / करण')}</b>${L(pc.yoga, YOGA_HI[pc.yoga])} / ${L(pc.karana, KARANA_HI[pc.karana])}</div>
       <div><b>${L('Ayanamsa (Lahiri)', 'अयनांश (लाहिड़ी)')}</b>${dms(k.ayanamsa)}</div>
     </div></details>
-    ${a.ageYears < 12 ? `<div class="explain child-note"><b>👶 ${L('This is a child\'s chart (under 12)', 'यह बच्चे की कुंडली है (12 वर्ष से कम)')}</b><p>${L('The birth chart itself never changes: it is fixed by the moment, date and place of birth. What tradition says is different: up to about age 12 (the Balarishta period) a child\'s health and fortune are shaped largely by the parents\' charts and karma, so detailed predictions about career, marriage or money become dependable from adolescence onward. Planets also give their full results only after their age of maturity (Jupiter 16, Sun 22, Moon 24, Venus 25, Mars 28, Mercury 32, Saturn 36, Rahu 42, Ketu 48). For now, read this report as the child\'s potential, and keep remedies gentle: daan and mantra done by the parents, no fasting.', 'जन्म कुंडली कभी नहीं बदलती: यह जन्म के क्षण, तिथि और स्थान से तय होती है। परंपरा जो कहती है वह अलग है: लगभग 12 वर्ष की आयु तक (बालारिष्ट काल) बच्चे का स्वास्थ्य और भाग्य काफ़ी हद तक माता-पिता की कुंडली और कर्म से प्रभावित रहता है, इसलिए करियर, विवाह या धन की विस्तृत भविष्यवाणी किशोरावस्था के बाद ही भरोसेमंद होती है। ग्रह भी अपनी परिपक्वता आयु के बाद ही पूरा फल देते हैं (गुरु 16, सूर्य 22, चंद्र 24, शुक्र 25, मंगल 28, बुध 32, शनि 36, राहु 42, केतु 48)। अभी इस रिपोर्ट को बच्चे की संभावनाओं के रूप में पढ़ें, और उपाय हल्के रखें: माता-पिता द्वारा दान और मंत्र, व्रत नहीं।')}</p></div>` : ''}
-    <div class="insights"><h3>✨ ${L('Key insights', 'मुख्य बातें')}</h3><ul>${d.insights.map((x) => `<li>${x}</li>`).join('')}</ul></div>
-    <h3 class="sub">${L('Your life areas at a glance', 'आपके जीवन-क्षेत्र एक नज़र में')}</h3>
-    <div class="tiles">${d.areas.map((ar) => `<a href="#" class="tile" data-goto="${ar.id === 'health' ? 'health' : 'life'}:area-${ar.id}">${gauge(ar.score)}<span>${ar.icon} ${esc(ar.title)}<small>${esc(tv(ar.verdict))}</small></span></a>`).join('')}</div>
-    <div class="summary">
-      <p><b>${L('In short:', 'संक्षेप में:')}</b> ${L(`${SIGNS[Lg.sign]} ascendant ruled by ${lord} (${a.strength[lord].label.toLowerCase()}), Moon in ${SIGNS[M.sign]} in the ${ord(M.house)} house.`, `${sn(Lg.sign)} लग्न, जिसके स्वामी ${pn(lord)} (${tv(a.strength[lord].label)}) हैं; चंद्रमा ${sn(M.sign)} में ${house(M.house)} में।`)}
-      ${strong.length ? `${L('Strong planets', 'बलवान ग्रह')}: <b>${list(strong.map(pn))}</b>. ` : ''}${weak.length ? `${L('Planets needing support', 'सहारे की ज़रूरत वाले ग्रह')}: <b>${list(weak.map(pn))}</b>. ` : ''}
-      ${a.lucky.yogakaraka ? L(`${a.lucky.yogakaraka} is your Yogakaraka (best planet for this ascendant). `, `${pn(a.lucky.yogakaraka)} आपके योगकारक (इस लग्न के लिए सबसे शुभ ग्रह) हैं। `) : ''}
-      ${L('Doshas found', 'पाए गए दोष')}: ${present.length ? present.map((x) => `<b>${esc(x.name)}</b>${x.severity ? ` (${esc(tv(x.severity))})` : ''}`).join(', ') : L('none significant', 'कोई महत्वपूर्ण नहीं')}.
-      ${L(`Yogas: ${a.yogas.filter((y) => y.good).length} favourable combinations detected.`, `योग: ${a.yogas.filter((y) => y.good).length} शुभ योग मिले।`)}</p>
-      ${k.input.warTime ? `<p class="warn">${esc(k.input.warTime)}</p>` : ''}
-      <p><b>${L('Favourable:', 'अनुकूल:')}</b> ${L('day', 'दिन')} ${a.lucky.day}, ${L('deity', 'देवता')} ${a.lucky.deity}${(() => { const m = a.gems.stones.find((x) => x.main); return m ? `; ${L('main gemstone', 'मुख्य रत्न')}: ${esc(m.gemName)} (${pn(m.planet)}${m.verdict === 'optional' ? L(', optional as it is already strong', ', वैकल्पिक क्योंकि पहले से बलवान') : ''}) <a href="#" data-goto="remedies:sec-gems">${L('details', 'विवरण')}</a>` : ''; })()}.</p>
-    </div>
   </section>`;
 }
 
@@ -481,9 +553,10 @@ function areaCard(ar) {
     mixed: L(`<b>Mixed signals:</b> ${sig.p} supporting and ${sig.m} challenging factors are close to balanced, so results depend more on your effort and on timing (the dasha periods below).`, `<b>मिले-जुले संकेत:</b> ${sig.p} सहायक और ${sig.m} चुनौतीपूर्ण कारक लगभग बराबर हैं, इसलिए फल आपके प्रयास और समय (नीचे की दशाओं) पर अधिक निर्भर हैं।`),
   }[sig.kind];
   return `<article class="area" id="area-${ar.id}">
-      <header>${gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
+      <header>${ar.score == null ? '' : gauge(ar.score)}<div><h3>${ar.icon} ${esc(ar.title)}</h3><span class="verdict">${esc(tv(ar.verdict))}</span>${ar.badge ? ` <span class="badge medium">${esc(ar.badge)}</span>` : ''}</div></header>
       <p>${esc(ar.summary)}</p>
-      <p class="signals ${sig.kind}">${sigText}</p>
+      ${ar.id === 'parents' ? parentBar() : ''}
+      ${ar.plus.length + ar.minus.length ? `<p class="signals ${sig.kind}">${sigText}</p>` : ''}
       <div class="cols">
         ${ar.plus.length ? `<div><h4 class="good">${L('Supporting factors', 'सहायक कारक')}</h4><ul class="factors">${ar.plus.map(factor).join('')}</ul></div>` : ''}
         ${ar.minus.length ? `<div><h4 class="bad">${L('Challenging factors', 'चुनौतीपूर्ण कारक')}</h4><ul class="factors">${ar.minus.map(factor).join('')}</ul></div>` : ''}
@@ -491,10 +564,21 @@ function areaCard(ar) {
       ${ar.bodyMap ? `<h4>${L('Which planet governs which body part', 'कौन-सा ग्रह शरीर के किस अंग का स्वामी है')}</h4><p>${esc(ar.bodyLead)}</p><div class="scroll"><table class="bodymap"><thead><tr><th>${L('Planet', 'ग्रह')}</th><th>${L('Governs', 'शरीर के अंग')}</th><th>${L('In your chart', 'आपकी कुंडली में')}</th></tr></thead><tbody>${ar.bodyMap.map((b) => `<tr class="${b.key ? 'key' : ''}"><td><b>${pn(b.planet)}</b>${b.key ? ' ★' : ''}</td><td>${esc(b.parts)}</td><td>${badge(b.label)} ${b.score}/100 · ${L(`in the ${ord(b.house)} house (sign's body area: ${esc(b.area)})`, `${house(b.house)} में (राशि का अंग: ${esc(b.area)})`)}${b.label === 'Weak' ? `<span class="why">${L('Give extra care to these body parts.', 'इन अंगों का विशेष ध्यान रखें।')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${ar.delays.length ? `<h4>${ar.id === 'marriage' || ar.id === 'children' ? L('Delay analysis: why it may come late', 'देरी का विश्लेषण: यह देर से क्यों आ सकता है') : L('Watch-outs', 'सावधानियाँ')}</h4><ul>${ar.delays.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${ar.timing.length ? `<h4>${ar.id === 'health' ? L('Periods needing health care', 'स्वास्थ्य पर ध्यान देने का समय') : L('Favourable periods (dasha) that activate this area', 'अनुकूल समय (दशा) जो इस क्षेत्र को सक्रिय करते हैं')}</h4><p class="hint">${learn('dasha', L('What are Mahadasha and Antardasha?', 'महादशा और अंतर्दशा क्या हैं?'))}</p><ul class="factors">${ar.timing.map(period).join('')}</ul>` : ''}
+      ${ar.second ? `<h4>${esc(ar.second.title)}</h4><p>${esc(ar.second.text)}</p><ul class="factors">${[...ar.second.plus.map((x) => ['✅', x]), ...ar.second.minus.map((x) => ['⚠️', x])].map(([ic, x]) => `<li>${ic} ${esc(x.t)}<span class="why">${esc(x.why)}</span></li>`).join('')}</ul>` : ''}
+      ${ar.ishta ? `<h4>${L('Your Ishta Dev', 'आपके इष्ट देव')}: ${esc(ar.ishta.deity)}</h4><p>${L(`Method: the deity of the planet that owns the 5th house, the house of devotion and past-life merit. For you that is ${ar.ishta.planet}. Some traditions use the Navamsa of the Atmakaraka instead, which can give another deity.`, `विधि: भक्ति और पूर्व पुण्य के पाँचवें भाव के स्वामी ग्रह के देवता। आपके लिए वह ${pn(ar.ishta.planet)} हैं। कुछ परंपराएँ इसके बजाय आत्मकारक का नवांश देखती हैं, जिससे दूसरे देवता आ सकते हैं।`)}</p>` : ''}
       ${ar.note ? `<p class="hint">${esc(ar.note)}</p>` : ''}
       ${ar.transits && ar.transits.length ? `<h4>${L('Jupiter–Saturn double transit on the 7th house / 7th lord', 'सातवें भाव / सप्तमेश पर गुरु-शनि का दोहरा गोचर')}</h4><ul>${ar.transits.map((w) => `<li>${fmtDate(w.start)} – ${fmtDate(w.end)}</li>`).join('')}</ul><p class="hint">${L('Classical rule: marriage usually happens when a supporting dasha runs and Jupiter and Saturn both influence the 7th house or its lord.', 'शास्त्रीय नियम: विवाह प्रायः तब होता है जब सहायक दशा चल रही हो और गुरु व शनि दोनों सातवें भाव या उसके स्वामी को प्रभावित करें।')}</p>` : ''}
       <details><summary>${L('Remedies for this area', 'इस क्षेत्र के उपाय')}</summary><ul>${ar.remedies.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     </article>`;
+}
+
+// Lets the person say that a parent has passed away; saved only on this device, never sent anywhere.
+function parentBar() {
+  const st = getStatus(), one = (key, label) => {
+    const on = !!(st[key] && st[key].has);
+    return `<div data-parent="${key}"><span>${label}</span> <button type="button" data-parent-set="false" aria-pressed="${!on}">${L('Living', 'जीवित हैं')}</button><button type="button" data-parent-set="true" aria-pressed="${on}">${L('Passed away', 'स्वर्गवासी')}</button></div>`;
+  };
+  return `<div class="ask-status parents">${one('fatherPassed', L('Father', 'पिता'))}${one('motherPassed', L('Mother', 'माता'))}<small>${L('Optional. Kept only on this device.', 'वैकल्पिक। केवल इसी डिवाइस पर रहता है।')}</small></div>`;
 }
 
 function lifeSec(d) {
@@ -559,9 +643,9 @@ function renderAnswer(r) {
     <p class="hint">${L('Windows are periods of higher likelihood, not exact dates. Results also depend on effort and circumstances.', 'समय-सीमाएँ अधिक संभावना की अवधियाँ हैं, सटीक तिथियाँ नहीं। फल प्रयास और परिस्थितियों पर भी निर्भर करते हैं।')}</p></article>`;
 }
 // What the person told us about their own life (married, children...), saved per chart on this device.
-const statusKey = () => `jyotishi-ai.status.${new Date(current.k.input.birthUtc).getTime()}|${current.k.input.lat}|${current.k.input.lon}`;
-const getStatus = () => { try { return JSON.parse(localStorage.getItem(statusKey())) || {}; } catch { return {}; } };
-const setStatus = (key, v) => { const all = getStatus(); if (v) all[key] = v; else delete all[key]; localStorage.setItem(statusKey(), JSON.stringify(all)); };
+const statusKey = (k) => `jyotishi-ai.status.${new Date(k.input.birthUtc).getTime()}|${k.input.lat}|${k.input.lon}`;
+const getStatus = (k = current.k) => { try { return JSON.parse(localStorage.getItem(statusKey(k))) || {}; } catch { return {}; } };
+const setStatus = (key, v) => { const all = getStatus(); if (v) all[key] = v; else delete all[key]; localStorage.setItem(statusKey(current.k), JSON.stringify(all)); };
 let lastAsk = null;
 function statusBar(r) {
   if (!r.status) return '';
