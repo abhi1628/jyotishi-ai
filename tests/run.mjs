@@ -428,6 +428,7 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
 // ---------------------------------------------------------------- Distance, places, Summary facts
 {
   const { orbOf } = await import('../js/analysis.js');
+  const plain = await import('../js/plain.js');
   const { guessZone } = await import('../js/geo.js');
   const { actsFor, lordWeight, periodScore } = await import('../js/reading.js');
   const { answer, matchQuestion, chartFacts, pratyantarWindows } = await import('../js/ask.js');
@@ -499,6 +500,71 @@ test('Gemstones: textbook stones with plain verdicts; an Aquarius chart gets Dia
       } finally { setLang('en'); }
     }
     for (const [t, id] of [['पैतृक संपत्ति का पैसा कब मिलेगा', 'inheritance'], ['when will I get my ancestral property', 'inheritance'], ['पैसा कब आएगा', 'money_when']]) assert.equal(matchQuestion(t), id, t);
+  });
+
+test('Plain-language reading: complete, translated and consistent with the chart, in both languages', () => {
+    for (const lang of ['en', 'hi']) {
+      setLang(lang);
+      try {
+        // Both parents living for most charts; every third chart is also read with both parents passed away.
+        for (const [f, passed] of fixtures.flatMap((x, i) => (i % 3 ? [[x, false]] : [[x, false], [x, true]]))) {
+          const k = buildKundli({ name: f.name, birthUtc: new Date(f.utcMs), lat: f.lat, lon: f.lon });
+          const a = fullAnalysis(k, NOW), st = passed ? { fatherPassed: { has: true }, motherPassed: { has: true } } : {};
+          const d = deepReading(k, a, NOW, st), out = [];
+          const add = (what, t) => { assert.ok(t && t.trim(), `${f.name} ${lang}: empty ${what}`); out.push(t); };
+          add('lagna', plain.lagnaTrait(k.lagna.sign)); add('moon', plain.moonTrait(k.planets.Moon.sign));
+          for (const ar of d.areas) {
+            add(`area ${ar.id}`, plain.areaPlain(ar));
+            const { helps, cares } = plain.areaPoints(ar);
+            // Every factor with a planet must have a plain sentence, and each side says a thing once.
+            for (const [xs, src] of [[helps, ar.plus], [cares, ar.minus]]) {
+              assert.equal(!!xs.length, src.some((x) => x.kind), `${f.name} ${ar.id}: factors without plain text`);
+              assert.equal(new Set(xs.map((x) => x.text)).size, xs.length);
+              for (const x of xs) { add('point', x.text); add('why', x.why); assert.ok(!/[()]/.test(x.why), x.why); assert.ok(src.some((n) => n.planet === x.planet)); }
+            }
+            assert.ok(ar.minus.filter((n) => n.sub === 'weak').every((n) => a.strength[n.planet].label === 'Weak'));
+            assert.ok(ar.minus.filter((n) => n.sub === 'dus').every((n) => [6, 8, 12].includes(k.planets[n.planet].house)));
+            if (passed && ar.id === 'parents') assert.ok(!helps.length && !cares.length, 'no prediction about a parent who has passed away');
+          }
+          for (const e of a.houseEffects) {
+            const p = plain.planetPlain(e); add('planet', p);
+            for (const short of [false, true]) {
+              const xs = plain.effectLines(e, st, short);
+              assert.ok(xs.length, `${f.name}: no effect for ${e.planet}`);
+              if (xs.length === 2) assert.equal(xs[0].good, e.leaning !== 'bad', 'the side that shows more comes first');
+              for (const x of xs) { add('effect', x.text); if (passed) assert.ok(!/father|mother|पिता|माता/.test(x.text), x.text); }
+            }
+            const lab = e.strength.label;
+            if (lang === 'en') {
+              if (/strong|powerful/.test(p)) assert.equal(lab, 'Strong', p);
+              if (/weak/.test(p)) assert.equal(lab, 'Weak', p);
+              if (/on your side/.test(p)) assert.ok(['Benefic', 'Yogakaraka'].includes(e.nature), p);
+            } else {
+              if (/बलवान|ताकतवर/.test(p)) assert.equal(lab, 'Strong', p);
+              if (/कमज़ोर/.test(p)) assert.equal(lab, 'Weak', p);
+              if (/आपके पक्ष में/.test(p)) assert.ok(['Benefic', 'Yogakaraka'].includes(e.nature), p);
+            }
+            add('maha', plain.mahaPlain(k, a, e.planet)); add('why', plain.periodWhy(k, a, e.planet));
+            add('remedy', plain.remedyFor(e.planet)); add('remedy', plain.remedyDo(e.planet));
+            for (const strong of [true, false]) add('child', plain.childTrait(e.planet, strong));
+          }
+          for (const m of k.dasha.maha) for (const s of m.sub) add('antar', plain.antarPlain(k, a, m.lord, s.lord));
+          for (const x of a.doshas.filter((q) => q.present)) for (const child of [false, true]) add(`dosha ${x.key}`, plain.doshaLife(x.key, { child, hit: ['Sun', 'Moon'] }));
+          const g = plain.groupYogas(a.yogas, a.strength);
+          assert.equal(g.reduce((n, y) => n + y.details.length, 0), a.yogas.length, 'grouping keeps every yoga');
+          for (const y of g) add(`yoga ${y.key}`, plain.yogaLife(y.key));
+          const all = out.join('\n');
+          assert.ok(!/undefined|NaN|\[object/.test(all), `${f.name}: broken text`);
+          if (lang === 'hi') {
+            assert.ok(!/[A-Za-z]{4,}/.test(all), `untranslated: ${all.match(/.*[A-Za-z]{4,}.*/)}`);
+            assert.ok(!/\dवें|\dवाँ|\dरे/.test(all), 'house numbers are words');
+          }
+          // Claims no chart can support stay out.
+          const claims = JSON.stringify([a.houseEffects.map((e) => [e.good, e.bad]), d.areas.map((ar) => [ar.badge, ar.delays])]);
+          assert.ok(!/long life|long-lived|लंबी आयु|दीर्घायु|30–34|mid-30s|35 वर्ष|scandal|बदनामी|Mangal dosha \(south/i.test(claims), `${f.name}: overclaim`);
+        }
+      } finally { setLang('en'); }
+    }
   });
 
   test('index.html gives every module and the css one shared version', () => {
